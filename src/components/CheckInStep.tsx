@@ -1,0 +1,289 @@
+import {
+  AlertTriangle,
+  CalendarCheck,
+  Check,
+  IndianRupee,
+  Volume2,
+  X,
+} from 'lucide-react';
+import { AgreementTerms, CheckInEntry, LanguageCode } from '../types';
+import { speakText } from '../utils/speech';
+import { SpeakButton } from './SpeakButton';
+
+interface CheckInStepProps {
+  workerName: string;
+  workerLang: LanguageCode;
+  terms: AgreementTerms;
+  checkIns: CheckInEntry[];
+  onAddCheckIn: (entry: CheckInEntry) => void;
+  onGoToDispute: () => void;
+}
+
+export function CheckInStep({
+  workerName,
+  workerLang,
+  terms,
+  checkIns,
+  onAddCheckIn,
+  onGoToDispute,
+}: CheckInStepProps) {
+  const confirmedDays = checkIns.filter(
+    (c) => c.type === 'work' && c.confirmed
+  ).length;
+  const totalPaid = checkIns
+    .filter((c) => c.type === 'payment' && c.confirmed)
+    .reduce((sum, c) => sum + (c.amount || 0), 0);
+
+  const dailyRate = terms.dailyRate || 600;
+  const earnedSoFar = confirmedDays * dailyRate;
+  const weeklyDue = Math.max(dailyRate * 6, earnedSoFar - totalPaid);
+  const nextDayNum =
+    checkIns.filter((c) => c.type === 'work').length + 1;
+
+  const dailyPrompt = `Did ${workerName} work today?`;
+  const weeklyPrompt = `Was ₹${weeklyDue.toLocaleString('en-IN')} paid this week?`;
+
+  const recordDaily = (confirmed: boolean) => {
+    onAddCheckIn({
+      id: `work-${Date.now()}`,
+      type: 'work',
+      dateLabel: `Day ${nextDayNum}`,
+      prompt: dailyPrompt,
+      confirmed,
+    });
+  };
+
+  const recordWeeklyPayment = (confirmed: boolean) => {
+    onAddCheckIn({
+      id: `pay-${Date.now()}`,
+      type: 'payment',
+      dateLabel: `Week Pay`,
+      prompt: weeklyPrompt,
+      confirmed,
+      amount: confirmed ? weeklyDue : 0,
+    });
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Live Summary Numbers */}
+      <div className="rounded-3xl border border-stone-200 bg-white p-4 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-bold text-stone-500">Work &amp; Pay Summary</span>
+          <SpeakButton
+            text={`${confirmedDays} days worked. ${earnedSoFar} rupees earned. ${totalPaid} rupees paid so far.`}
+            lang={workerLang}
+            variant="pill"
+            ariaLabel="Read work and pay summary aloud"
+          />
+        </div>
+        <div className="grid grid-cols-3 gap-3">
+          <div className="rounded-2xl border border-stone-200 bg-[#FAF8F4] p-3">
+            <div className="text-xs font-medium text-stone-500">Days Worked</div>
+            <div className="text-2xl font-extrabold text-stone-900 tabular-nums mt-0.5">
+              {confirmedDays}
+              {terms.days ? ` / ${terms.days}` : ''}
+            </div>
+          </div>
+          <div className="rounded-2xl border border-stone-200 bg-[#FAF8F4] p-3">
+            <div className="text-xs font-medium text-stone-500">Earned</div>
+            <div className="text-2xl font-extrabold text-stone-900 tabular-nums mt-0.5">
+              ₹{earnedSoFar.toLocaleString('en-IN')}
+            </div>
+          </div>
+          <div className="rounded-2xl border border-stone-200 bg-[#FAF8F4] p-3">
+            <div className="text-xs font-medium text-stone-500">Paid</div>
+            <div className="text-2xl font-extrabold text-emerald-800 tabular-nums mt-0.5">
+              ₹{totalPaid.toLocaleString('en-IN')}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Daily Check-In Prompt */}
+      <section className="rounded-3xl border border-stone-200 bg-white p-5 space-y-4">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-900 flex items-center justify-center shrink-0">
+              <CalendarCheck className="w-6 h-6" />
+            </div>
+            <div>
+              <div className="text-xs font-bold text-stone-500">
+                Daily Check-In · Day {nextDayNum}
+              </div>
+              <h2 className="text-lg font-extrabold text-stone-900">
+                {dailyPrompt}
+              </h2>
+            </div>
+          </div>
+          <button
+            type="button"
+            aria-label="Hear daily prompt"
+            onClick={() => speakText(dailyPrompt, workerLang)}
+            className="min-w-[56px] min-h-[56px] rounded-2xl bg-stone-100 hover:bg-stone-200 text-stone-800 flex items-center justify-center shrink-0"
+          >
+            <Volume2 className="w-6 h-6" />
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <button
+            type="button"
+            onClick={() => recordDaily(true)}
+            className="min-h-[60px] rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-base flex items-center justify-center gap-2"
+          >
+            <Check className="w-6 h-6 stroke-[3]" />
+            <span>Haan</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => recordDaily(false)}
+            className="min-h-[60px] rounded-2xl bg-red-700 hover:bg-red-800 text-white font-extrabold text-base flex items-center justify-center gap-2"
+          >
+            <X className="w-6 h-6 stroke-[3]" />
+            <span>Nahi</span>
+          </button>
+        </div>
+      </section>
+
+      {/* Weekly Payment Prompt */}
+      <section className="rounded-3xl border border-stone-200 bg-white p-5 space-y-4">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-900 flex items-center justify-center shrink-0">
+              <IndianRupee className="w-6 h-6" />
+            </div>
+            <div>
+              <div className="text-xs font-bold text-stone-500">
+                Weekly Payment Check-In
+              </div>
+              <h2 className="text-lg font-extrabold text-stone-900">
+                {weeklyPrompt}
+              </h2>
+            </div>
+          </div>
+          <button
+            type="button"
+            aria-label="Hear weekly payment prompt"
+            onClick={() => speakText(weeklyPrompt, workerLang)}
+            className="min-w-[56px] min-h-[56px] rounded-2xl bg-stone-100 hover:bg-stone-200 text-stone-800 flex items-center justify-center shrink-0"
+          >
+            <Volume2 className="w-6 h-6" />
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <button
+            type="button"
+            onClick={() => recordWeeklyPayment(true)}
+            className="min-h-[60px] rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-base flex items-center justify-center gap-2"
+          >
+            <Check className="w-6 h-6 stroke-[3]" />
+            <span>Haan</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => recordWeeklyPayment(false)}
+            className="min-h-[60px] rounded-2xl bg-red-700 hover:bg-red-800 text-white font-extrabold text-base flex items-center justify-center gap-2"
+          >
+            <X className="w-6 h-6 stroke-[3]" />
+            <span>Nahi</span>
+          </button>
+        </div>
+      </section>
+
+      {/* Confirmed Days & Payments Timeline */}
+      <section className="rounded-3xl border border-stone-200 bg-white p-5 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-base font-extrabold text-stone-900">
+            Work &amp; Payment Timeline
+          </h3>
+          {checkIns.length > 0 && (
+            <SpeakButton
+              text={checkIns
+                .map(
+                  (c) =>
+                    `${c.dateLabel}: ${c.confirmed ? 'Haan' : 'Nahi'}${
+                      c.amount ? `, ${c.amount} rupees` : ''
+                    }`
+                )
+                .join('. ')}
+              lang={workerLang}
+              variant="pill"
+              label="Read Timeline"
+              ariaLabel="Read full check-in timeline aloud"
+            />
+          )}
+        </div>
+        {checkIns.length === 0 ? (
+          <div className="text-sm text-stone-500 py-4 text-center">
+            No check-ins recorded yet.
+          </div>
+        ) : (
+          <div className="divide-y divide-stone-100">
+            {checkIns.map((item) => (
+              <div
+                key={item.id}
+                className="py-3 flex items-center justify-between gap-2"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div
+                    className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                      item.confirmed
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : 'bg-red-100 text-red-800'
+                    }`}
+                  >
+                    {item.confirmed ? (
+                      <Check className="w-5 h-5" />
+                    ) : (
+                      <X className="w-5 h-5" />
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold text-stone-900 truncate">
+                      {item.dateLabel} · {item.prompt}
+                    </div>
+                    <div className="text-xs text-stone-500">
+                      {item.type === 'payment' ? 'Payment check' : 'Work day'}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <div
+                    className={`text-sm font-extrabold tabular-nums ${
+                      item.confirmed ? 'text-emerald-800' : 'text-red-700'
+                    }`}
+                  >
+                    {item.confirmed
+                      ? item.amount
+                        ? `Haan · ₹${item.amount.toLocaleString('en-IN')}`
+                        : 'Haan'
+                      : 'Nahi'}
+                  </div>
+                  <SpeakButton
+                    text={`${item.dateLabel}. ${item.prompt} Answer: ${
+                      item.confirmed ? 'Haan' : 'Nahi'
+                    }${item.amount ? `, ${item.amount} rupees` : ''}`}
+                    lang={workerLang}
+                    ariaLabel={`Read ${item.dateLabel} check-in aloud`}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Dispute Shortcut */}
+      <button
+        type="button"
+        onClick={onGoToDispute}
+        className="w-full min-h-[60px] rounded-2xl border-2 border-red-600 bg-red-50 hover:bg-red-100 text-red-900 font-extrabold text-base flex items-center justify-center gap-2.5 transition-colors"
+      >
+        <AlertTriangle className="w-5 h-5" />
+        <span>Payment Problem? Open Dispute Screen</span>
+      </button>
+    </div>
+  );
+}
