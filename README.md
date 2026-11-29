@@ -8,8 +8,6 @@ Zubaan is a mobile-first web application prototype that listens to spoken work a
 
 ## Environment Variables & API Keys
 
-> **Security Note:** Never commit your real `.env` file or API keys to GitHub. Only `.env.example` (with placeholders) is tracked in Git.
-
 | Variable | Required | Default | Description | Where to Set |
 | --- | --- | --- | --- | --- |
 | `GEMINI_API_KEY` | **Yes** (for Live AI & regional TTS) | — | Server-side Google Gemini API key used by `/api/live` (Gemini Live voice assistant) and `/api/tts` (Hindi/Tamil/Telugu/Bengali speech fallback). Get a key from [Google AI Studio](https://aistudio.google.com/apikey). | Local `.env` or hosting platform **Environment Variables / Secrets** |
