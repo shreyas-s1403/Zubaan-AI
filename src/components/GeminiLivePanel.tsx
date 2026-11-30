@@ -73,6 +73,7 @@ export function GeminiLivePanel({
   const [typedInput, setTypedInput] = useState('');
   const [messages, setMessages] = useState<LiveMessageItem[]>([]);
   const [errorText, setErrorText] = useState<string | null>(null);
+  const [keyConfigured, setKeyConfigured] = useState<boolean | null>(null);
 
   const wsRef = useRef<WebSocket | null>(null);
   const playerRef = useRef<PcmAudioPlayer | null>(null);
@@ -148,7 +149,18 @@ export function GeminiLivePanel({
   };
 
   useEffect(() => {
+    let active = true;
+    fetch('/api/live/status')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { configured?: boolean } | null) => {
+        if (active && data && typeof data.configured === 'boolean') {
+          setKeyConfigured(data.configured);
+        }
+      })
+      .catch(() => {});
+
     return () => {
+      active = false;
       disconnectLive();
     };
   }, []);
@@ -481,6 +493,12 @@ export function GeminiLivePanel({
             </button>
           ))}
         </div>
+
+        {keyConfigured === false && !errorText && (
+          <div className="rounded-2xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-bold text-amber-950">
+            GEMINI_API_KEY is not set. Add GEMINI_API_KEY to your environment or .env to use Live AI Voice — all core Zubaan agreement steps still work without a key.
+          </div>
+        )}
 
         {errorText && (
           <div className="rounded-2xl border border-red-300 bg-red-50 px-3.5 py-2.5 text-xs font-bold text-red-900">

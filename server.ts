@@ -161,7 +161,8 @@ async function startServer() {
     const apiKey = process.env.GEMINI_API_KEY?.trim();
     if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
       res.status(503).json({
-        error: 'GEMINI_API_KEY is not configured in Settings > Secrets.',
+        error:
+          'GEMINI_API_KEY is not set. Add GEMINI_API_KEY to your environment or .env to enable regional TTS.',
       });
       return;
     }
@@ -266,7 +267,7 @@ async function startServer() {
       clientWs.send(
         JSON.stringify({
           error:
-            'GEMINI_API_KEY is not configured yet. Please select or add your Gemini API key in Settings > Secrets.',
+            'GEMINI_API_KEY is not set. Add GEMINI_API_KEY to your environment or .env to enable Live AI Voice. All core Zubaan steps work without a key.',
         })
       );
       clientWs.close();
