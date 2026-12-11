@@ -9,6 +9,7 @@ export type StepId =
   | 'seal'
   | 'checkin'
   | 'dispute'
+  | 'finance'
   | 'helper'
   | 'keypad';
 
@@ -87,10 +88,115 @@ export interface SealedEvidence {
   documentCheck: DocumentCheck | null;
 }
 
+export type LedgerEntryCategory =
+  | 'wage_earned'
+  | 'cash_payment'
+  | 'upi_payment'
+  | 'advance'
+  | 'deduction';
+
+export type LedgerPaymentMode = 'wage' | 'cash' | 'upi' | 'advance' | 'deduction';
+
+export interface LedgerEntry {
+  id: string;
+  agreementId: string;
+  monthKey: string; // YYYY-MM
+  dateLabel: string;
+  createdAt: string;
+  category: LedgerEntryCategory;
+  paymentMode: LedgerPaymentMode;
+  amount: number;
+  daysWorked?: number;
+  dailyRate?: number;
+  txReference: string;
+  note: string;
+  enteredBy: PartyRole;
+  workerConfirmed: boolean;
+  workerConfirmedAt?: string;
+  employerConfirmed: boolean;
+  employerConfirmedAt?: string;
+  disputed?: boolean;
+  disputeNote?: string;
+  workerReportedAmount?: number;
+  prevHash: string;
+  entryHash: string;
+}
+
+export interface FinancialSummary {
+  totalAgreed: number;
+  confirmedDaysWorked: number;
+  dailyRate: number;
+  totalEarned: number;
+  advancePaid: number;
+  cashPaid: number;
+  upiPaid: number;
+  deductions: number;
+  totalSettled: number;
+  pendingCashConfirmation: number;
+  pendingUpiConfirmation: number;
+  pendingTotalConfirmation: number;
+  remainingBalance: number;
+}
+
+export interface DiscrepancyItem {
+  id: string;
+  severity: 'alert' | 'warning' | 'info';
+  title: string;
+  explanation: string;
+  expectedAmount: number;
+  recordedAmount: number;
+  differenceAmount: number;
+  notifyParties: boolean;
+  entryId?: string;
+}
+
+export interface MonthlyTrendPoint {
+  monthKey: string;
+  label: string;
+  earned: number;
+  cash: number;
+  upi: number;
+  advance: number;
+  outstanding: number;
+  daysWorked: number;
+}
+
+export interface ConsentShareRecord {
+  id: string;
+  agreementId: string;
+  recipientLabel: string;
+  purpose: string;
+  consentedBy: string;
+  consentedAt: string;
+  revoked: boolean;
+  maskedShareCode: string;
+}
+
+export interface HistoricalWorkerRecord {
+  agreementId: string;
+  monthKey: string;
+  monthLabel: string;
+  workerName: string;
+  employerName: string;
+  workType: string;
+  place: string;
+  dailyRate: number;
+  daysAgreed: number;
+  daysWorked: number;
+  advance: number;
+  cashPaid: number;
+  upiPaid: number;
+  deductions: number;
+  assurance: AssuranceLevel;
+  verifiedStatus: 'Sealed' | 'Confirmed';
+  sha256Hash: string;
+}
+
 export interface SampleScenario {
   id: string;
   title: string;
   subtitle: string;
+  dealCode: string;
   workerName: string;
   employerName: string;
   workerLang: LanguageCode;
@@ -99,4 +205,5 @@ export interface SampleScenario {
   sampleDealNote: string;
   defaultTerms: AgreementTerms;
   initialCheckIns: CheckInEntry[];
+  initialLedger: Omit<LedgerEntry, 'prevHash' | 'entryHash'>[];
 }

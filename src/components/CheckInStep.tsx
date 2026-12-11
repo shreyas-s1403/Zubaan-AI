@@ -6,8 +6,11 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { UI_COPY } from '../data/i18n';
 import { AgreementTerms, CheckInEntry, LanguageCode } from '../types';
 import { speakText } from '../utils/speech';
+import { AnimatedCheckmark } from './AnimatedCheckmark';
 import { SpeakButton } from './SpeakButton';
 
 interface CheckInStepProps {
@@ -17,6 +20,8 @@ interface CheckInStepProps {
   checkIns: CheckInEntry[];
   onAddCheckIn: (entry: CheckInEntry) => void;
   onGoToDispute: () => void;
+  settledTotal?: number;
+  onOpenFinance?: () => void;
 }
 
 export function CheckInStep({
@@ -26,22 +31,34 @@ export function CheckInStep({
   checkIns,
   onAddCheckIn,
   onGoToDispute,
+  settledTotal,
+  onOpenFinance,
 }: CheckInStepProps) {
+  const copy = UI_COPY[workerLang] || UI_COPY.en;
   const confirmedDays = checkIns.filter(
     (c) => c.type === 'work' && c.confirmed
   ).length;
-  const totalPaid = checkIns
+  const checkInPaid = checkIns
     .filter((c) => c.type === 'payment' && c.confirmed)
     .reduce((sum, c) => sum + (c.amount || 0), 0);
+  const totalPaid = settledTotal !== undefined ? settledTotal : checkInPaid;
 
-  const dailyRate = terms.dailyRate || 600;
+  const dailyRate = terms.dailyRate || 800;
   const earnedSoFar = confirmedDays * dailyRate;
-  const weeklyDue = Math.max(dailyRate * 6, earnedSoFar - totalPaid);
+  const weeklyDue = Math.max(0, earnedSoFar - totalPaid);
   const nextDayNum =
     checkIns.filter((c) => c.type === 'work').length + 1;
 
   const dailyPrompt = `Did ${workerName} work today?`;
+  const dailyPromptSpoken =
+    workerLang === 'ta'
+      ? `${workerName}, இன்று வேலை நடந்ததா?`
+      : dailyPrompt;
   const weeklyPrompt = `Was ₹${weeklyDue.toLocaleString('en-IN')} paid this week?`;
+  const weeklyPromptSpoken =
+    workerLang === 'ta'
+      ? `இந்த வாரம் ${weeklyDue} ரூபாய் கூலி கிடைத்ததா?`
+      : `Was ${weeklyDue} rupees paid this week?`;
 
   const recordDaily = (confirmed: boolean) => {
     onAddCheckIn({
@@ -64,6 +81,11 @@ export function CheckInStep({
     });
   };
 
+  const summarySpeech =
+    workerLang === 'ta'
+      ? `${confirmedDays} நாட்கள் வேலை. சம்பாதித்தது ${earnedSoFar} ரூபாய். இதுவரை பெற்றது ${totalPaid} ரூபாய்.`
+      : `${confirmedDays} days worked. ${earnedSoFar} rupees earned. ${totalPaid} rupees paid so far.`;
+
   return (
     <div className="space-y-6">
       {/* Live Summary Numbers */}
@@ -71,9 +93,10 @@ export function CheckInStep({
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-bold text-stone-500">Work &amp; Pay Summary</span>
           <SpeakButton
-            text={`${confirmedDays} days worked. ${earnedSoFar} rupees earned. ${totalPaid} rupees paid so far.`}
+            text={summarySpeech}
             lang={workerLang}
             variant="pill"
+            label={copy.readSummary}
             ariaLabel="Read work and pay summary aloud"
           />
         </div>
@@ -119,7 +142,7 @@ export function CheckInStep({
           <button
             type="button"
             aria-label="Hear daily prompt"
-            onClick={() => speakText(dailyPrompt, workerLang)}
+            onClick={() => speakText(dailyPromptSpoken, workerLang)}
             className="min-w-[56px] min-h-[56px] rounded-2xl bg-stone-100 hover:bg-stone-200 text-stone-800 flex items-center justify-center shrink-0"
           >
             <Volume2 className="w-6 h-6" />
@@ -165,7 +188,7 @@ export function CheckInStep({
           <button
             type="button"
             aria-label="Hear weekly payment prompt"
-            onClick={() => speakText(weeklyPrompt, workerLang)}
+            onClick={() => speakText(weeklyPromptSpoken, workerLang)}
             className="min-w-[56px] min-h-[56px] rounded-2xl bg-stone-100 hover:bg-stone-200 text-stone-800 flex items-center justify-center shrink-0"
           >
             <Volume2 className="w-6 h-6" />
@@ -221,69 +244,84 @@ export function CheckInStep({
           </div>
         ) : (
           <div className="divide-y divide-stone-100">
-            {checkIns.map((item) => (
-              <div
-                key={item.id}
-                className="py-3 flex items-center justify-between gap-2"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div
-                    className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                      item.confirmed
-                        ? 'bg-emerald-100 text-emerald-800'
-                        : 'bg-red-100 text-red-800'
-                    }`}
-                  >
+            <AnimatePresence initial={false}>
+              {checkIns.map((item) => (
+                <motion.div
+                  key={item.id}
+                  layout
+                  initial={{ opacity: 0, x: -14 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ duration: 0.22 }}
+                  className="py-3 flex items-center justify-between gap-2"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
                     {item.confirmed ? (
-                      <Check className="w-5 h-5" />
+                      <AnimatedCheckmark size={18} tone="emerald" />
                     ) : (
-                      <X className="w-5 h-5" />
+                      <div className="w-8 h-8 rounded-full bg-red-100 text-red-800 flex items-center justify-center shrink-0">
+                        <X className="w-4 h-4" />
+                      </div>
                     )}
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-sm font-bold text-stone-900 truncate">
-                      {item.dateLabel} · {item.prompt}
+                    <div className="min-w-0">
+                      <div className="text-sm font-bold text-stone-900 truncate">
+                        {item.dateLabel} · {item.prompt}
+                      </div>
+                      <div className="text-xs text-stone-500">
+                        {item.type === 'payment' ? 'Payment check' : 'Work day'}
+                      </div>
                     </div>
-                    <div className="text-xs text-stone-500">
-                      {item.type === 'payment' ? 'Payment check' : 'Work day'}
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <div
+                      className={`text-sm font-extrabold tabular-nums ${
+                        item.confirmed ? 'text-emerald-800' : 'text-red-700'
+                      }`}
+                    >
+                      {item.confirmed
+                        ? item.amount
+                          ? `Haan · ₹${item.amount.toLocaleString('en-IN')}`
+                          : 'Haan'
+                        : 'Nahi'}
                     </div>
+                    <SpeakButton
+                      text={
+                        workerLang === 'ta'
+                          ? `${item.dateLabel}: ${item.confirmed ? 'ஆமாம்' : 'இல்லை'}${item.amount ? `, ${item.amount} ரூபாய்` : ''}`
+                          : `${item.dateLabel}. ${item.prompt} Answer: ${
+                              item.confirmed ? 'Haan' : 'Nahi'
+                            }${item.amount ? `, ${item.amount} rupees` : ''}`
+                      }
+                      lang={workerLang}
+                      ariaLabel={`Read ${item.dateLabel} check-in aloud`}
+                    />
                   </div>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <div
-                    className={`text-sm font-extrabold tabular-nums ${
-                      item.confirmed ? 'text-emerald-800' : 'text-red-700'
-                    }`}
-                  >
-                    {item.confirmed
-                      ? item.amount
-                        ? `Haan · ₹${item.amount.toLocaleString('en-IN')}`
-                        : 'Haan'
-                      : 'Nahi'}
-                  </div>
-                  <SpeakButton
-                    text={`${item.dateLabel}. ${item.prompt} Answer: ${
-                      item.confirmed ? 'Haan' : 'Nahi'
-                    }${item.amount ? `, ${item.amount} rupees` : ''}`}
-                    lang={workerLang}
-                    ariaLabel={`Read ${item.dateLabel} check-in aloud`}
-                  />
-                </div>
-              </div>
-            ))}
+                </motion.div>
+              ))}
+            </AnimatePresence>
           </div>
         )}
       </section>
 
-      {/* Dispute Shortcut */}
-      <button
-        type="button"
-        onClick={onGoToDispute}
-        className="w-full min-h-[60px] rounded-2xl border-2 border-red-600 bg-red-50 hover:bg-red-100 text-red-900 font-extrabold text-base flex items-center justify-center gap-2.5 transition-colors"
-      >
-        <AlertTriangle className="w-5 h-5" />
-        <span>Payment Problem? Open Dispute Screen</span>
-      </button>
+      {/* Ledger & Dispute Shortcuts */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {onOpenFinance && (
+          <button
+            type="button"
+            onClick={onOpenFinance}
+            className="w-full min-h-[60px] rounded-2xl bg-stone-900 hover:bg-stone-800 text-white font-extrabold text-sm sm:text-base flex items-center justify-center gap-2 transition-colors px-4"
+          >
+            <span>Open Digital Wage Ledger &amp; Cash Record</span>
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={onGoToDispute}
+          className="w-full min-h-[60px] rounded-2xl border-2 border-red-600 bg-red-50 hover:bg-red-100 text-red-900 font-extrabold text-sm sm:text-base flex items-center justify-center gap-2.5 transition-colors px-4"
+        >
+          <AlertTriangle className="w-5 h-5" />
+          <span>Payment Problem? Open Dispute Screen</span>
+        </button>
+      </div>
     </div>
   );
 }

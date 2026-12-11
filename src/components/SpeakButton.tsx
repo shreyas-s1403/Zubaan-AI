@@ -1,5 +1,6 @@
 import { Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { UI_COPY } from '../data/i18n';
 import { LanguageCode } from '../types';
 import { speakText, stopSpeaking } from '../utils/speech';
 
@@ -21,6 +22,9 @@ export function SpeakButton({
   className = '',
 }: SpeakButtonProps) {
   const [speaking, setSpeaking] = useState(false);
+  const copy = UI_COPY[lang] || UI_COPY.en;
+  const listenText = label || copy.listen;
+  const stopText = copy.stop;
 
   useEffect(() => {
     return () => {
@@ -58,7 +62,7 @@ export function SpeakButton({
         ) : (
           <Volume2 className="w-5 h-5 shrink-0" aria-hidden="true" />
         )}
-        <span>{speaking ? 'Stop' : label || 'Listen'}</span>
+        <span>{speaking ? stopText : listenText}</span>
       </button>
     );
   }
@@ -76,7 +80,7 @@ export function SpeakButton({
         } ${className}`}
       >
         <Volume2 className="w-5 h-5 shrink-0" aria-hidden="true" />
-        {label && <span>{speaking ? 'Stop' : label}</span>}
+        {(label || speaking) && <span>{speaking ? stopText : listenText}</span>}
       </button>
     );
   }
@@ -94,7 +98,7 @@ export function SpeakButton({
         } ${className}`}
       >
         <Volume2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-        <span>{speaking ? 'Stop' : label || 'Listen'}</span>
+        <span>{speaking ? stopText : listenText}</span>
       </button>
     );
   }

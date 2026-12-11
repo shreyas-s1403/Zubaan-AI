@@ -10,6 +10,7 @@ import { LANGUAGES } from '../data/samples';
 import {
   AgreementTerms,
   CheckInEntry,
+  FinancialSummary,
   LanguageCode,
   SealedEvidence,
 } from '../types';
@@ -24,6 +25,7 @@ interface HelperViewProps {
   terms: AgreementTerms;
   sealed: SealedEvidence | null;
   checkIns: CheckInEntry[];
+  financeSummary?: FinancialSummary;
   caseNotes: string;
   onChangeCaseNotes: (notes: string) => void;
 }
@@ -36,20 +38,25 @@ export function HelperView({
   terms,
   sealed,
   checkIns,
+  financeSummary,
   caseNotes,
   onChangeCaseNotes,
 }: HelperViewProps) {
   const [letterText, setLetterText] = useState('');
   const [copied, setCopied] = useState(false);
 
-  const confirmedDays = checkIns.filter(
-    (c) => c.type === 'work' && c.confirmed
-  ).length;
-  const totalPaid = checkIns
-    .filter((c) => c.type === 'payment' && c.confirmed)
-    .reduce((sum, c) => sum + (c.amount || 0), 0);
-  const earned = confirmedDays * (terms.dailyRate || 0);
-  const unpaidAmount = Math.max(0, earned - totalPaid);
+  const confirmedDays =
+    financeSummary?.confirmedDaysWorked ??
+    checkIns.filter((c) => c.type === 'work' && c.confirmed).length;
+  const totalPaid =
+    financeSummary?.totalSettled ??
+    checkIns
+      .filter((c) => c.type === 'payment' && c.confirmed)
+      .reduce((sum, c) => sum + (c.amount || 0), 0);
+  const earned =
+    financeSummary?.totalEarned ?? confirmedDays * (terms.dailyRate || 0);
+  const unpaidAmount =
+    financeSummary?.remainingBalance ?? Math.max(0, earned - totalPaid);
 
   const draftLetter = () => {
     const today = new Date().toLocaleDateString('en-IN', {
@@ -79,7 +86,14 @@ export function HelperView({
       ``,
       `3. Work & Payment Record:`,
       `   - Confirmed days worked: ${confirmedDays} days (₹${earned.toLocaleString('en-IN')} earned)`,
-      `   - Total amount paid so far: ₹${totalPaid.toLocaleString('en-IN')}`,
+      ...(financeSummary
+        ? [
+            `   - Advance recorded: ₹${financeSummary.advancePaid.toLocaleString('en-IN')}`,
+            `   - Cash recorded (offline cash, not bank tx): ₹${financeSummary.cashPaid.toLocaleString('en-IN')}`,
+            `   - UPI recorded: ₹${financeSummary.upiPaid.toLocaleString('en-IN')}`,
+          ]
+        : []),
+      `   - Total amount settled so far: ₹${totalPaid.toLocaleString('en-IN')}`,
       `   - Amount unpaid: ₹${unpaidAmount.toLocaleString('en-IN')}`,
       ``,
       `4. Case Notes:`,
@@ -129,7 +143,11 @@ export function HelperView({
             </div>
           )}
           <SpeakButton
-            text={`Helper case desk for ${workerName} and ${employerName}. Unpaid balance is ${unpaidAmount} rupees.`}
+            text={
+              workerLang === 'ta'
+                ? `${workerName} மற்றும் ${employerName} உதவி மையம். நிலுவைத் தொகை ${unpaidAmount} ரூபாய்.`
+                : `Helper case desk for ${workerName} and ${employerName}. Unpaid balance is ${unpaidAmount} rupees.`
+            }
             lang={workerLang}
             variant="primary"
             ariaLabel="Read case desk summary aloud"
@@ -140,13 +158,24 @@ export function HelperView({
       {/* Sealed Record & Check-In Summary */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <section className="rounded-3xl border border-stone-200 bg-white p-5 space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <h2 className="text-base font-extrabold text-stone-900">
               Sealed Record
             </h2>
-            <span className="font-mono-tabular text-xs font-bold text-stone-600">
-              {sealed?.agreementId || 'Draft Record'}
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="font-mono-tabular text-xs font-bold text-stone-600">
+                {sealed?.agreementId || 'Draft Record'}
+              </span>
+              <SpeakButton
+                text={
+                  workerLang === 'ta'
+                    ? `${workerName} மற்றும் ${employerName} ஒப்பந்தம். தினம் ${terms.dailyRate ?? 0} ரூபாய், ${terms.days ?? 0} நாட்கள்.`
+                    : `Sealed record for ${workerName} and ${employerName}. ${terms.workType}, daily rate ${terms.dailyRate ?? 0} rupees.`
+                }
+                lang={workerLang}
+                ariaLabel="Read sealed record summary aloud"
+              />
+            </div>
           </div>
 
           <div className="text-xs text-stone-600">
@@ -180,7 +209,11 @@ export function HelperView({
               </span>
             </div>
             <SpeakButton
-              text={`${confirmedDays} days confirmed worked. ${totalPaid} rupees paid. Unpaid amount is ${unpaidAmount} rupees.`}
+              text={
+                workerLang === 'ta'
+                  ? `${confirmedDays} நாட்கள் உறுதி செய்யப்பட்டது. ${totalPaid} ரூபாய் வழங்கப்பட்டது. மீதி ${unpaidAmount} ரூபாய்.`
+                  : `${confirmedDays} days confirmed worked. ${totalPaid} rupees paid. Unpaid amount is ${unpaidAmount} rupees.`
+              }
               lang={workerLang}
               variant="pill"
               ariaLabel="Read unpaid balance summary aloud"

@@ -1,5 +1,6 @@
 import { ArrowRight, HardHat, History, Trash2, UserCheck, Volume2 } from 'lucide-react';
 import { useState } from 'react';
+import { UI_COPY, localizePromptSpeech } from '../data/i18n';
 import { LANGUAGE_LIST, LANGUAGES, SAMPLE_SCENARIOS } from '../data/samples';
 import { LanguageCode, SampleScenario } from '../types';
 import { StoredAgreementRecord } from '../utils/db';
@@ -38,6 +39,7 @@ export function LanguageStep({
   onNext,
 }: LanguageStepProps) {
   const [speakingCard, setSpeakingCard] = useState<string | null>(null);
+  const copy = UI_COPY[workerLang] || UI_COPY.en;
 
   const playGreeting = (role: 'worker' | 'employer', code: LanguageCode) => {
     const key = `${role}-${code}`;
@@ -56,11 +58,15 @@ export function LanguageStep({
             <div className="flex items-center gap-2">
               <History className="w-5 h-5 text-emerald-800" />
               <h2 className="text-base font-extrabold text-stone-900">
-                Saved on This Device ({savedAgreements.length})
+                {copy.savedOnDevice} ({savedAgreements.length})
               </h2>
             </div>
             <SpeakButton
-              text={`You have ${savedAgreements.length} saved agreement on this device. Tap any card to open it.`}
+              text={localizePromptSpeech(
+                workerLang,
+                'saved_intro',
+                savedAgreements.length
+              )}
               lang={workerLang}
               variant="pill"
               ariaLabel="Read saved agreements aloud"
@@ -70,7 +76,10 @@ export function LanguageStep({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {savedAgreements.map((rec) => {
               const isCurrent = rec.agreementId === activeAgreementId;
-              const spokenSummary = `Saved agreement between ${rec.workerName} and ${rec.employerName}. ${rec.terms.workType || 'Work'}, total ${rec.terms.totalExpectedPay ?? 0} rupees. Status ${rec.status}.`;
+              const spokenSummary =
+                rec.workerLang === 'ta'
+                  ? `${rec.workerName} மற்றும் ${rec.employerName} ஒப்பந்தம். ${rec.terms.workType || 'வேலை'}, மொத்தம் ${rec.terms.totalExpectedPay ?? 0} ரூபாய்.`
+                  : `Saved agreement between ${rec.workerName} and ${rec.employerName}. ${rec.terms.workType || 'Work'}, total ${rec.terms.totalExpectedPay ?? 0} rupees. Status ${rec.status}.`;
               return (
                 <div
                   key={rec.agreementId}
@@ -119,10 +128,10 @@ export function LanguageStep({
       <section className="rounded-3xl border border-stone-200 bg-white p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <h2 className="text-base font-bold text-stone-900">
-            Quick Demo Scenarios
+            {copy.demoScenariosHeading}
           </h2>
           <SpeakButton
-            text="Tap either sample scenario to try a full agreement in under two minutes."
+            text={localizePromptSpeech(workerLang, 'demo_intro')}
             lang={workerLang}
             variant="pill"
             ariaLabel="Read demo scenarios aloud"
@@ -146,7 +155,7 @@ export function LanguageStep({
                 <ArrowRight className="w-5 h-5 text-amber-700 shrink-0" />
               </button>
               <SpeakButton
-                text={`${sc.title}. ${sc.sampleDealNote}`}
+                text={sc.workerLang === 'ta' ? sc.sampleDealHindi : `${sc.title}. ${sc.sampleDealNote}`}
                 lang={sc.workerLang}
                 ariaLabel={`Listen to ${sc.title} description`}
               />
@@ -165,7 +174,9 @@ export function LanguageStep({
                 <HardHat className="w-6 h-6" aria-hidden="true" />
               </div>
               <div>
-                <h2 className="text-lg font-extrabold text-stone-900">Worker</h2>
+                <h2 className="text-lg font-extrabold text-stone-900">
+                  {copy.workerLabel}
+                </h2>
                 <input
                   type="text"
                   aria-label="Worker name"
@@ -176,9 +187,16 @@ export function LanguageStep({
                 />
               </div>
             </div>
-            <span className="text-sm font-bold text-amber-800">
-              {LANGUAGES[workerLang].nativeName}
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-bold text-amber-800">
+                {LANGUAGES[workerLang].nativeName}
+              </span>
+              <SpeakButton
+                text={LANGUAGES[workerLang].greeting}
+                lang={workerLang}
+                ariaLabel="Hear worker language greeting"
+              />
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">

@@ -20,6 +20,7 @@ import {
   ReadBackState,
 } from '../types';
 import { speakText, startSpeechRecognition, stopSpeaking } from '../utils/speech';
+import { AnimatedCheckmark } from './AnimatedCheckmark';
 import { SpeakButton } from './SpeakButton';
 import { TermsCardGrid } from './TermsCardGrid';
 
@@ -270,9 +271,7 @@ export function ReadBackStep({
                     </div>
                   </div>
                   {status === true ? (
-                    <div className="w-9 h-9 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0">
-                      <Check className="w-5 h-5" />
-                    </div>
+                    <AnimatedCheckmark size={20} tone="white" />
                   ) : (
                     <Volume2
                       className={`w-5 h-5 shrink-0 ${

@@ -28,14 +28,14 @@ const LANGUAGE_NAMES: Record<string, string> = {
 const navigateToScreenDeclaration: FunctionDeclaration = {
   name: 'navigateToScreen',
   description:
-    'Navigate the Zubaan app UI directly to a requested screen when the user asks to open a page or feature (for example "open speak option", "open terms and conditions", "open read back", "open verification", "open sealed card", "open check in", "open dispute", "open helper view", or "open keypad mode").',
+    'Navigate the Zubaan app UI directly to a requested screen when the user asks to open a page or feature (for example "open speak option", "open terms and conditions", "open read back", "open verification", "open sealed card", "open check in", "open dispute", "open wage ledger / financial dashboard", "open helper view", or "open keypad / IVR mode").',
   parameters: {
     type: Type.OBJECT,
     properties: {
       screen: {
         type: Type.STRING,
         description:
-          'Target screen ID. Use: "language" (language selection / start), "deal" (speak option / speak deal / microphone recording), "terms" (terms and conditions / agreed terms / check terms), "readback" (read-back / Haan or Nahi confirmation), "verify" (4-digit code verification), "seal" (sealed evidence card / SHA-256 record), "checkin" (daily & weekly check-in tracker), "dispute" (dispute / I was not paid / settlement), "helper" (legal-aid helper desk / complaint letter), "keypad" (button-phone keypad mode).',
+          'Target screen ID. Use: "language" (language selection / start), "deal" (speak option / speak deal / microphone recording), "terms" (terms and conditions / agreed terms / check terms), "readback" (read-back / Haan or Nahi confirmation), "verify" (4-digit code verification), "seal" (sealed evidence card / SHA-256 record), "checkin" (daily & weekly check-in tracker), "dispute" (dispute / I was not paid / settlement), "finance" (digital wage ledger / financial dashboard / cash or UPI records / PDF proof / discrepancy check), "helper" (legal-aid helper desk / complaint letter), "keypad" (feature-phone IVR & keypad simulator).',
         enum: [
           'language',
           'deal',
@@ -45,6 +45,7 @@ const navigateToScreenDeclaration: FunctionDeclaration = {
           'seal',
           'checkin',
           'dispute',
+          'finance',
           'helper',
           'keypad',
         ],

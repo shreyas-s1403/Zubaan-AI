@@ -7,7 +7,9 @@ import {
   Lock,
   ShieldCheck,
 } from 'lucide-react';
+import { motion } from 'motion/react';
 import { useState } from 'react';
+import { localizePromptSpeech } from '../data/i18n';
 import { LANGUAGES } from '../data/samples';
 import {
   AgreementTerms,
@@ -30,6 +32,7 @@ interface SealStepProps {
   onUpdateDocumentCheck: (next: DocumentCheck) => void;
   onSealNow: (docCheck: DocumentCheck) => void;
   onGoToCheckIn: () => void;
+  onGoToFinance?: () => void;
 }
 
 export function SealStep({
@@ -43,6 +46,7 @@ export function SealStep({
   onUpdateDocumentCheck,
   onSealNow,
   onGoToCheckIn,
+  onGoToFinance,
 }: SealStepProps) {
   const [copiedHash, setCopiedHash] = useState(false);
 
@@ -130,7 +134,7 @@ export function SealStep({
               </span>
             )}
             <SpeakButton
-              text="Optional step. Upload a bill or ID photo to upgrade to Strong assurance."
+              text={localizePromptSpeech(workerLang, 'seal_doc_optional')}
               lang={workerLang}
               variant="pill"
               ariaLabel="Read add document instructions aloud"
@@ -184,7 +188,12 @@ export function SealStep({
 
       {/* Sealed Evidence Card */}
       {sealed && (
-        <article className="rounded-3xl border-2 border-stone-900 bg-white overflow-hidden">
+        <motion.article
+          initial={{ opacity: 0, y: 14, scale: 0.99 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+          className="rounded-3xl border-2 border-stone-900 bg-white overflow-hidden"
+        >
           <div className="bg-stone-900 text-white p-5 flex flex-wrap items-center justify-between gap-4">
             <div>
               <div className="text-xs font-medium text-stone-300">
@@ -209,10 +218,13 @@ export function SealStep({
                 </div>
               </div>
               <SpeakButton
-                text={`Sealed evidence card. Agreement between ${workerName} and ${employerName}. ${sealed.assurance} assurance. ${terms.workType}, ${terms.days} days at ${terms.dailyRate} rupees per day, total ${terms.totalExpectedPay} rupees.`}
+                text={
+                  workerLang === 'ta'
+                    ? `முத்திரையிடப்பட்ட ஆதார அட்டை. ${workerName} மற்றும் ${employerName} ஒப்பந்தம். ${terms.days} நாட்கள், தினம் ${terms.dailyRate} ரூபாய், மொத்தம் ${terms.totalExpectedPay} ரூபாய்.`
+                    : `Sealed evidence card. Agreement between ${workerName} and ${employerName}. ${sealed.assurance} assurance. ${terms.workType}, ${terms.days} days at ${terms.dailyRate} rupees per day, total ${terms.totalExpectedPay} rupees.`
+                }
                 lang={workerLang}
                 variant="dark"
-                label="Listen"
                 ariaLabel="Read entire sealed evidence card aloud"
               />
             </div>
@@ -288,24 +300,36 @@ export function SealStep({
             <footer className="pt-3 border-t border-stone-200 flex items-center justify-center gap-3 text-center text-xs font-bold text-stone-600">
               <span>This is evidence of what was agreed. It is not a legal judgement.</span>
               <SpeakButton
-                text="This is evidence of what was agreed. It is not a legal judgement."
+                text={localizePromptSpeech(workerLang, 'seal_disclaimer')}
                 lang={workerLang}
                 ariaLabel="Hear evidence disclaimer aloud"
               />
             </footer>
           </div>
-        </article>
+        </motion.article>
       )}
 
       {sealed && (
-        <button
-          type="button"
-          onClick={onGoToCheckIn}
-          className="w-full min-h-[60px] rounded-2xl bg-stone-900 hover:bg-stone-800 text-white text-lg font-extrabold flex items-center justify-center gap-3 transition-colors"
-        >
-          <span>Open Daily & Weekly Check-Ins</span>
-          <ArrowRight className="w-6 h-6" />
-        </button>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <button
+            type="button"
+            onClick={onGoToCheckIn}
+            className="w-full min-h-[60px] rounded-2xl bg-stone-900 hover:bg-stone-800 text-white text-base font-extrabold flex items-center justify-center gap-3 transition-colors px-4"
+          >
+            <span>Open Daily &amp; Weekly Check-Ins</span>
+            <ArrowRight className="w-5 h-5" />
+          </button>
+          {onGoToFinance && (
+            <button
+              type="button"
+              onClick={onGoToFinance}
+              className="w-full min-h-[60px] rounded-2xl border-2 border-amber-600 bg-amber-50 hover:bg-amber-100 text-amber-950 text-base font-extrabold flex items-center justify-center gap-3 transition-colors px-4"
+            >
+              <span>Open Digital Wage Ledger</span>
+              <ArrowRight className="w-5 h-5" />
+            </button>
+          )}
+        </div>
       )}
     </div>
   );

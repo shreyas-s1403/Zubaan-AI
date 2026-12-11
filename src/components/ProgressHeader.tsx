@@ -9,8 +9,10 @@ import {
   Scale,
   ShieldCheck,
   Volume2,
+  Wallet,
 } from 'lucide-react';
-import { StepId } from '../types';
+import { UI_COPY } from '../data/i18n';
+import { LanguageCode, StepId } from '../types';
 
 export interface FlowStepMeta {
   id: StepId;
@@ -32,6 +34,7 @@ export const MAIN_STEPS: FlowStepMeta[] = [
 
 interface ProgressHeaderProps {
   currentStep: StepId;
+  workerLang: LanguageCode;
   onNavigate: (step: StepId) => void;
   agreementId: string;
   isVoid: boolean;
@@ -46,6 +49,7 @@ interface ProgressHeaderProps {
 
 export function ProgressHeader({
   currentStep,
+  workerLang,
   onNavigate,
   isVoid,
   autoVoice,
@@ -55,6 +59,7 @@ export function ProgressHeader({
   showLiveVoice,
   onToggleLiveVoice,
 }: ProgressHeaderProps) {
+  const copy = UI_COPY[workerLang] || UI_COPY.ta;
   const activeIdx = MAIN_STEPS.findIndex((s) => s.id === currentStep);
   const progressPct =
     activeIdx >= 0 ? Math.round(((activeIdx + 1) / MAIN_STEPS.length) * 100) : 100;
@@ -77,30 +82,26 @@ export function ProgressHeader({
             type="button"
             onClick={() => onNavigate('language')}
             className={`whitespace-nowrap shrink-0 py-1 hover:text-stone-900 transition-colors ${
-              currentStep !== 'keypad' && currentStep !== 'helper'
+              currentStep !== 'keypad' &&
+              currentStep !== 'helper' &&
+              currentStep !== 'finance'
                 ? 'text-stone-950 underline decoration-amber-600 decoration-2 underline-offset-4'
                 : ''
             }`}
           >
-            Agreement Flow
+            {copy.agreementFlowNav}
           </button>
           <button
             type="button"
-            onClick={() => onNavigate('checkin')}
-            className={`whitespace-nowrap shrink-0 py-1 hover:text-stone-900 transition-colors ${
-              currentStep === 'checkin' ? 'text-stone-950' : ''
+            onClick={() => onNavigate('finance')}
+            className={`whitespace-nowrap shrink-0 py-1 hover:text-stone-900 transition-colors flex items-center gap-1.5 ${
+              currentStep === 'finance'
+                ? 'text-amber-800 underline decoration-amber-600 decoration-2 underline-offset-4'
+                : ''
             }`}
           >
-            Check-In
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate('dispute')}
-            className={`whitespace-nowrap shrink-0 py-1 hover:text-stone-900 transition-colors ${
-              currentStep === 'dispute' ? 'text-stone-950' : ''
-            }`}
-          >
-            Dispute
+            <Wallet className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>{copy.wageLedgerNav}</span>
           </button>
           <button
             type="button"
@@ -111,7 +112,7 @@ export function ProgressHeader({
                 : ''
             }`}
           >
-            Helper View
+            {copy.helperView}
           </button>
           <button
             type="button"
@@ -122,7 +123,7 @@ export function ProgressHeader({
                 : ''
             }`}
           >
-            Voice Tour
+            {copy.voiceTourNav}
           </button>
           <button
             type="button"
@@ -139,12 +140,24 @@ export function ProgressHeader({
         </nav>
 
         {/* Zone 3: Voice & Keypad actions */}
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => onNavigate('finance')}
+            className={`md:hidden min-h-[44px] px-2 rounded-xl text-xs font-bold flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${
+              currentStep === 'finance'
+                ? 'bg-amber-600 text-white'
+                : 'bg-amber-50 text-amber-950 border border-amber-300'
+            }`}
+          >
+            <Wallet className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>{copy.wageLedgerNav}</span>
+          </button>
           <button
             type="button"
             onClick={onToggleLiveVoice}
             aria-pressed={showLiveVoice}
-            className={`md:hidden min-h-[44px] px-2.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${
+            className={`md:hidden min-h-[44px] px-2 rounded-xl text-xs font-bold flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${
               showLiveVoice
                 ? 'bg-stone-900 text-amber-400'
                 : 'bg-stone-100 text-stone-800 border border-stone-300'
@@ -156,7 +169,7 @@ export function ProgressHeader({
           <button
             type="button"
             onClick={onToggleTour}
-            className={`md:hidden min-h-[44px] px-2.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${
+            className={`md:hidden min-h-[44px] px-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${
               showTour
                 ? 'bg-amber-600 text-white'
                 : 'bg-amber-100 text-amber-950 border border-amber-300'
@@ -192,17 +205,19 @@ export function ProgressHeader({
           >
             <Phone className="w-4 h-4" aria-hidden="true" />
             <span className="hidden sm:inline">
-              {currentStep === 'keypad' ? 'App View' : 'Keypad Mode'}
+              {currentStep === 'keypad' ? 'App View' : copy.ivrKeypadNav}
             </span>
             <span className="sm:hidden">
-              {currentStep === 'keypad' ? 'App' : 'Keypad'}
+              {currentStep === 'keypad' ? 'App' : 'IVR'}
             </span>
           </button>
         </div>
       </div>
 
       {/* Compact step progress bar */}
-      {currentStep !== 'keypad' && currentStep !== 'helper' && (
+      {currentStep !== 'keypad' &&
+        currentStep !== 'helper' &&
+        currentStep !== 'finance' && (
         <div className="max-w-6xl mx-auto px-4 pb-2">
           <div className="h-1.5 w-full bg-stone-200 rounded-full overflow-hidden">
             <div
@@ -217,6 +232,9 @@ export function ProgressHeader({
               const Icon = step.icon;
               const isCurrent = step.id === currentStep;
               const isDone = activeIdx > index;
+              const localizedLabel =
+                copy.navSteps[step.id as keyof typeof copy.navSteps] ||
+                step.shortLabel;
               return (
                 <button
                   key={step.id}
@@ -231,7 +249,7 @@ export function ProgressHeader({
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{step.shortLabel}</span>
+                  <span>{localizedLabel}</span>
                 </button>
               );
             })}

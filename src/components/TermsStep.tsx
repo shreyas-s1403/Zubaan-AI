@@ -1,5 +1,6 @@
 import { ArrowRight, Check, Mic, Volume2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { localizePromptSpeech } from '../data/i18n';
 import { MISSING_QUESTIONS } from '../data/samples';
 import { AgreementTerms, LanguageCode } from '../types';
 import { getFirstMissingField } from '../utils/parser';
@@ -24,10 +25,10 @@ const QUICK_ANSWERS: Record<string, string[]> = {
     'Plumbing',
   ],
   place: [
+    'OMR Sholinganallur, Chennai',
+    'OMR Taramani, Chennai',
     'Silk Board Naka',
     'Indiranagar',
-    'Majestic Site',
-    'Whitefield',
   ],
   dailyRate: ['400', '500', '600', '800'],
   days: ['5', '10', '15', '30'],
@@ -215,7 +216,7 @@ export function TermsStep({
             Agreed Terms
           </h2>
           <SpeakButton
-            text="Tap any speaker icon to hear a field aloud, or tap the field to change it."
+            text={localizePromptSpeech(workerLang, 'terms_intro')}
             lang={workerLang}
             variant="pill"
             ariaLabel="Read instructions aloud"

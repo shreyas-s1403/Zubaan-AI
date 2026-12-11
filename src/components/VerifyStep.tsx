@@ -8,8 +8,10 @@ import {
   Volume2,
 } from 'lucide-react';
 import { useState } from 'react';
+import { localizePromptSpeech } from '../data/i18n';
 import { LanguageCode, PartyRole, VerificationState } from '../types';
 import { speakText, startSpeechRecognition } from '../utils/speech';
+import { AnimatedCheckmark } from './AnimatedCheckmark';
 import { SpeakButton } from './SpeakButton';
 
 interface VerifyStepProps {
@@ -163,7 +165,7 @@ export function VerifyStep({
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <SpeakButton
-            text="Demo switch: Different voice tries to confirm. Turn this on to test blocking a mismatched voice."
+            text={localizePromptSpeech(workerLang, 'verify_switch')}
             lang={workerLang}
             ariaLabel="Read demo switch aloud"
           />
@@ -205,7 +207,7 @@ export function VerifyStep({
               </div>
             </div>
             <SpeakButton
-              text="Voice does not match the earlier recording. Sealing is blocked. Tap retry with original speaker."
+              text={localizePromptSpeech(workerLang, 'verify_blocked')}
               lang={workerLang}
               ariaLabel="Hear voice mismatch warning"
             />
@@ -262,13 +264,17 @@ export function VerifyStep({
               </h3>
               <div className="flex items-center gap-2">
                 {party.matched && (
-                  <span className="text-xs font-extrabold text-emerald-800 flex items-center gap-1">
-                    <CheckCircle2 className="w-4 h-4" />
+                  <span className="text-xs font-extrabold text-emerald-800 flex items-center gap-1.5">
+                    <AnimatedCheckmark size={14} tone="emerald" />
                     Matched
                   </span>
                 )}
                 <SpeakButton
-                  text={`${party.name}, please speak the code ${verification.code.split('').join(' ')}`}
+                  text={
+                    (party.role === 'worker' ? workerLang : employerLang) === 'ta'
+                      ? `${party.name}, தயவுசெய்து ${verification.code.split('').join(' ')} என்ற எண்ணைச் சொல்லவும்.`
+                      : `${party.name}, please speak the code ${verification.code.split('').join(' ')}`
+                  }
                   lang={party.role === 'worker' ? workerLang : employerLang}
                   ariaLabel={`Speak code prompt for ${party.name}`}
                 />

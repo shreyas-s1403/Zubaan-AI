@@ -1,12 +1,15 @@
-import { RotateCcw, Scale, Phone } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
+import { RotateCcw, Scale, Phone, Wallet } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CheckInStep } from './components/CheckInStep';
 import { DealStep } from './components/DealStep';
 import { DisputeStep } from './components/DisputeStep';
+import { FinanceHub } from './components/FinanceHub';
 import { GeminiLivePanel, LiveDealUpdate } from './components/GeminiLivePanel';
 import { HelperView } from './components/HelperView';
 import { KeypadMode } from './components/KeypadMode';
 import { LanguageStep } from './components/LanguageStep';
+import { PreLaunchLanguageGate } from './components/PreLaunchLanguageGate';
 import { ProgressHeader } from './components/ProgressHeader';
 import { ReadBackStep } from './components/ReadBackStep';
 import { SealStep } from './components/SealStep';
@@ -14,13 +17,18 @@ import { SpeakButton } from './components/SpeakButton';
 import { TermsStep } from './components/TermsStep';
 import { VerifyStep } from './components/VerifyStep';
 import { VoiceNavigator } from './components/VoiceNavigator';
+import { UI_COPY } from './data/i18n';
 import { LANGUAGES, SAMPLE_SCENARIOS, STEP_VOICE_GUIDES } from './data/samples';
 import {
   AgreementTerms,
   AssuranceLevel,
   CheckInEntry,
+  ConsentShareRecord,
   DocumentCheck,
   LanguageCode,
+  LedgerEntry,
+  LedgerEntryCategory,
+  PartyRole,
   ReadBackState,
   SampleScenario,
   SealedEvidence,
@@ -35,6 +43,11 @@ import {
   getAllAgreementsFromDb,
   saveAgreementToDb,
 } from './utils/db';
+import {
+  computeFinancialSummary,
+  formatRupees,
+  recomputeLedgerChain,
+} from './utils/finance';
 import { extractTermsFromTranscript, getFirstMissingField } from './utils/parser';
 import { speakText, stopSpeaking } from './utils/speech';
 
@@ -60,6 +73,7 @@ function makeAgreementId(): string {
 export default function App() {
   const initialScenario = SAMPLE_SCENARIOS[0];
 
+  const [hasEnteredApp, setHasEnteredApp] = useState(false);
   const [currentStep, setCurrentStep] = useState<StepId>('language');
   const [agreementId, setAgreementId] = useState<string>(() => makeAgreementId());
   const [workerName, setWorkerName] = useState(initialScenario.workerName);
@@ -101,8 +115,16 @@ export default function App() {
   const [checkIns, setCheckIns] = useState<CheckInEntry[]>(
     initialScenario.initialCheckIns
   );
+  const [ledger, setLedger] = useState<LedgerEntry[]>(() =>
+    initialScenario.initialLedger.map((item) => ({
+      ...item,
+      prevHash: 'ZUBAAN-GENESIS',
+      entryHash: `PENDING-${item.id}`,
+    }))
+  );
+  const [consentLogs, setConsentLogs] = useState<ConsentShareRecord[]>([]);
   const [caseNotes, setCaseNotes] = useState<string>(
-    'Worker came to the legal-aid desk reporting unpaid balance after 6 days of site work. Employer acknowledged attendance verbally.'
+    'Karthik came to the OMR Sholinganallur legal-aid desk reporting ₹4,000 unpaid balance after 20 verified days of construction masonry work at OMR Sholinganallur, Chennai (₹16,000 earned; ₹2,000 advance + ₹8,000 cash + ₹2,000 UPI paid).'
   );
   const [savedAgreements, setSavedAgreements] = useState<StoredAgreementRecord[]>([]);
   const [dbHydrated, setDbHydrated] = useState(false);
@@ -111,6 +133,30 @@ export default function App() {
   const [showLiveVoice, setShowLiveVoice] = useState(true);
   const [liveVoiceActive, setLiveVoiceActive] = useState(false);
   const [liveDealStarted, setLiveDealStarted] = useState(false);
+
+  const financeSummary = useMemo(
+    () => computeFinancialSummary(terms, checkIns, ledger),
+    [terms, checkIns, ledger]
+  );
+
+  // Ensure initial default ledger gets real SHA-256 chain hashes right after mount
+  useEffect(() => {
+    let active = true;
+    const genesis = sealed?.sha256Hash || `ZUBAAN-DRAFT-${agreementId}`;
+    recomputeLedgerChain(initialScenario.initialLedger, genesis).then(
+      (chained) => {
+        if (!active) return;
+        setLedger((prev) =>
+          prev.length > 0 && prev[0].entryHash.startsWith('PENDING-')
+            ? chained
+            : prev
+        );
+      }
+    );
+    return () => {
+      active = false;
+    };
+  }, [agreementId, initialScenario.initialLedger, sealed?.sha256Hash]);
 
   const isVoid =
     readBack.workerConfirmed === false || readBack.employerConfirmed === false;
@@ -156,26 +202,43 @@ export default function App() {
     setDocumentCheck(rec.documentCheck);
     setSealed(rec.sealed);
     setCheckIns(rec.checkIns);
+    setLedger(rec.ledger || []);
+    setConsentLogs(rec.consentLogs || []);
     setCaseNotes(rec.caseNotes || '');
     setShowTour(false);
     setCurrentStep(rec.currentStep || (rec.sealed ? 'seal' : 'verify'));
   }, []);
 
-  // Load saved agreements from IndexedDB on startup
+  // Load saved agreements from IndexedDB on startup (without bypassing pre-launch gate)
   useEffect(() => {
     let active = true;
     getAllAgreementsFromDb().then((records) => {
       if (!active) return;
       setSavedAgreements(records);
-      if (records.length > 0) {
-        applySavedRecord(records[0]);
-      }
       setDbHydrated(true);
     });
     return () => {
       active = false;
     };
-  }, [applySavedRecord]);
+  }, []);
+
+  const handleEnterFromGate = (chosenLang: LanguageCode, targetStep: StepId = 'language') => {
+    stopSpeaking();
+    setWorkerLang(chosenLang);
+    if (chosenLang === 'en' && employerLang === 'en') {
+      setEmployerLang('ta');
+    }
+    setHasEnteredApp(true);
+    setCurrentStep(targetStep);
+    setShowTour(targetStep === 'language');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (autoVoice && !liveVoiceActive) {
+      const guide = STEP_VOICE_GUIDES[chosenLang][targetStep];
+      if (guide) {
+        speakText(guide, chosenLang);
+      }
+    }
+  };
 
   // Persist to IndexedDB as soon as an agreement is confirmed (both Haan) or sealed
   useEffect(() => {
@@ -198,6 +261,8 @@ export default function App() {
       documentCheck,
       sealed,
       checkIns,
+      ledger,
+      consentLogs,
       caseNotes,
     };
 
@@ -224,6 +289,8 @@ export default function App() {
     verification,
     documentCheck,
     checkIns,
+    ledger,
+    consentLogs,
     caseNotes,
   ]);
 
@@ -232,6 +299,151 @@ export default function App() {
     setSavedAgreements((prev) =>
       prev.filter((item) => item.agreementId !== idToDelete)
     );
+  };
+
+  const applyLedgerUpdate = useCallback(
+    async (
+      nextRaw: Omit<LedgerEntry, 'prevHash' | 'entryHash'>[],
+      targetAgreementId?: string
+    ) => {
+      const genesis =
+        sealed?.sha256Hash ||
+        `ZUBAAN-DRAFT-${targetAgreementId || agreementId}`;
+      const chained = await recomputeLedgerChain(nextRaw, genesis);
+      setLedger(chained);
+    },
+    [agreementId, sealed?.sha256Hash]
+  );
+
+  const handleAddLedgerEntry = async (params: {
+    category: LedgerEntryCategory;
+    amount: number;
+    daysWorked?: number;
+    dailyRate?: number;
+    txReference: string;
+    note: string;
+    enteredBy: PartyRole;
+  }) => {
+    const nowIso = new Date().toISOString();
+    const dateLabel = new Date().toLocaleDateString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
+    const modeMap: Record<LedgerEntryCategory, LedgerEntry['paymentMode']> = {
+      wage_earned: 'wage',
+      cash_payment: 'cash',
+      upi_payment: 'upi',
+      advance: 'advance',
+      deduction: 'deduction',
+    };
+
+    const newEntry: Omit<LedgerEntry, 'prevHash' | 'entryHash'> = {
+      id: `ldg-${Date.now()}`,
+      agreementId,
+      monthKey: '2026-12',
+      dateLabel,
+      createdAt: nowIso,
+      category: params.category,
+      paymentMode: modeMap[params.category],
+      amount: params.amount,
+      daysWorked: params.daysWorked,
+      dailyRate: params.dailyRate,
+      txReference: params.txReference,
+      note: params.note,
+      enteredBy: params.enteredBy,
+      workerConfirmed: params.enteredBy === 'worker',
+      workerConfirmedAt: params.enteredBy === 'worker' ? nowIso : undefined,
+      employerConfirmed: params.enteredBy === 'employer',
+      employerConfirmedAt: params.enteredBy === 'employer' ? nowIso : undefined,
+    };
+
+    await applyLedgerUpdate([...ledger, newEntry]);
+  };
+
+  const handleConfirmLedgerEntry = async (entryId: string, role: PartyRole) => {
+    const nowIso = new Date().toISOString();
+    const updated = ledger.map((item) => {
+      if (item.id !== entryId) return item;
+      return {
+        ...item,
+        workerConfirmed: role === 'worker' ? true : item.workerConfirmed,
+        workerConfirmedAt:
+          role === 'worker' ? nowIso : item.workerConfirmedAt,
+        employerConfirmed: role === 'employer' ? true : item.employerConfirmed,
+        employerConfirmedAt:
+          role === 'employer' ? nowIso : item.employerConfirmedAt,
+        disputed: false,
+      };
+    });
+    await applyLedgerUpdate(updated);
+  };
+
+  const handleDisputeLedgerEntry = async (
+    entryId: string,
+    reportedAmount: number,
+    reason: string
+  ) => {
+    const updated = ledger.map((item) => {
+      if (item.id !== entryId) return item;
+      return {
+        ...item,
+        disputed: true,
+        workerConfirmed: false,
+        workerReportedAmount: reportedAmount,
+        disputeNote: `${reason} Contractor logged ${formatRupees(
+          item.amount
+        )}; worker reported ${formatRupees(reportedAmount)}.`,
+      };
+    });
+    await applyLedgerUpdate(updated);
+  };
+
+  const handleSimulateConflict = async () => {
+    if (ledger.some((l) => l.disputed)) return;
+    const nowIso = new Date().toISOString();
+    const conflictEntry: Omit<LedgerEntry, 'prevHash' | 'entryHash'> = {
+      id: `ldg-conflict-${Date.now()}`,
+      agreementId,
+      monthKey: '2026-12',
+      dateLabel: 'Today',
+      createdAt: nowIso,
+      category: 'cash_payment',
+      paymentMode: 'cash',
+      amount: 4000,
+      txReference: `ZBN-CASH-CONF-${String(Date.now()).slice(-4)}`,
+      note: 'Final cash settlement (offline cash — not a bank transaction)',
+      enteredBy: 'employer',
+      workerConfirmed: false,
+      employerConfirmed: true,
+      employerConfirmedAt: nowIso,
+      disputed: true,
+      workerReportedAmount: 2500,
+      disputeNote: `Contractor logged ₹4,000 cash settlement, while ${workerName} reported receiving ₹2,500 (₹1,500 gap detected).`,
+    };
+    await applyLedgerUpdate([...ledger, conflictEntry]);
+  };
+
+  const handleResolveDisputedEntry = async (
+    entryId: string,
+    useAmount: number
+  ) => {
+    const nowIso = new Date().toISOString();
+    const updated = ledger.map((item) => {
+      if (item.id !== entryId) return item;
+      return {
+        ...item,
+        amount: useAmount,
+        disputed: false,
+        disputeNote: undefined,
+        workerConfirmed: true,
+        workerConfirmedAt: nowIso,
+        employerConfirmed: true,
+        employerConfirmedAt: nowIso,
+        note: `${item.note} [Reconciled mutually at ${formatRupees(useAmount)}]`,
+      };
+    });
+    await applyLedgerUpdate(updated);
   };
 
   const computeAndSeal = useCallback(
@@ -299,7 +511,8 @@ export default function App() {
     suppressAutoGuide?: boolean
   ) => {
     stopSpeaking();
-    setAgreementId(makeAgreementId());
+    const nextId = `ZBN-2026-${scenario.dealCode}`;
+    setAgreementId(nextId);
     setWorkerName(scenario.workerName);
     setEmployerName(scenario.employerName);
     setWorkerLang(scenario.workerLang);
@@ -321,7 +534,7 @@ export default function App() {
       voidReason: null,
     });
     setVerification({
-      code: makeRandomCode(),
+      code: scenario.dealCode || makeRandomCode(),
       workerCodeMatched: false,
       employerCodeMatched: false,
       differentVoiceDemo: false,
@@ -336,9 +549,12 @@ export default function App() {
     });
     setSealed(null);
     setCheckIns([...scenario.initialCheckIns]);
-    setCaseNotes(
-      'Worker came to the legal-aid desk reporting unpaid balance after 6 days of site work. Employer acknowledged attendance verbally.'
-    );
+    setConsentLogs([]);
+    recomputeLedgerChain(
+      scenario.initialLedger.map((l) => ({ ...l, agreementId: nextId })),
+      `ZUBAAN-DRAFT-${nextId}`
+    ).then(setLedger);
+    setCaseNotes(scenario.sampleDealNote);
     navigateTo(goToStep, scenario.defaultTerms, suppressAutoGuide);
   };
 
@@ -368,6 +584,8 @@ export default function App() {
     });
     setSealed(null);
     setCheckIns([]);
+    setLedger([]);
+    setConsentLogs([]);
     setCaseNotes('');
     navigateTo('language');
   };
@@ -425,129 +643,162 @@ export default function App() {
     }
   };
 
-  const stepHeading: Record<StepId, { title: string; subtitle: string }> = {
-    language: {
-      title: '1. Choose Languages',
-      subtitle: 'Worker and Employer each tap their language and hear a greeting.',
-    },
-    deal: {
-      title: '2. Speak the Deal',
-      subtitle: 'Tap a microphone button to speak, or use the Hindi sample.',
-    },
-    terms: {
-      title: '3. Check Terms',
-      subtitle: 'Review the icons below and answer any short spoken question.',
-    },
-    readback: {
-      title: '4. Read-Back & Haan',
-      subtitle: 'Both listen in their own language and say Haan or Nahi.',
-    },
-    verify: {
-      title: '5. Voice Code Check',
-      subtitle: 'Both speak the 4-digit code aloud before sealing.',
-    },
-    seal: {
-      title: '6. Sealed Evidence Card',
-      subtitle: 'SHA-256 fingerprint computed in your browser.',
-    },
-    checkin: {
-      title: '7. Daily & Weekly Check-In',
-      subtitle: 'Tap Haan or Nahi for work days and payments.',
-    },
-    dispute: {
-      title: '8. Dispute & Settlement',
-      subtitle: 'Replay agreed terms, compare timeline, settle or get free help.',
-    },
-    helper: {
-      title: 'Legal-Aid Helper View',
-      subtitle: 'Review evidence, dictate notes, and draft a complaint letter.',
-    },
-    keypad: {
-      title: 'Button-Phone Keypad Mode',
-      subtitle: 'Plain-phone DTMF voice flow simulator.',
-    },
-  };
+  const copy = UI_COPY[workerLang] || UI_COPY.ta;
+  const stepHeading = copy.stepTitles;
 
-  const showSidebar = currentStep !== 'keypad' && currentStep !== 'helper';
+  const showSidebar =
+    currentStep !== 'keypad' &&
+    currentStep !== 'helper' &&
+    currentStep !== 'finance';
+
+  const sidebarSpeech =
+    workerLang === 'ta'
+      ? `தொழிலாளர் ${workerName}, ஒப்பந்ததாரர் ${employerName}. இடம் ${terms.place || 'குறிப்பிடப்படவில்லை'}. தினக்கூலி ${terms.dailyRate || 0} ரூபாய், ${terms.days || 0} நாட்கள், மொத்த எதிர்பார்க்கப்படும் தொகை ${terms.totalExpectedPay || 0} ரூபாய்.`
+      : workerLang === 'hi'
+      ? `मज़दूर ${workerName}, ठेकेदार ${employerName}। जगह ${terms.place || 'नहीं भरी'}। रोज़ाना मजदूरी ${terms.dailyRate || 0} रुपये, ${terms.days || 0} दिन, कुल अनुमानित राशि ${terms.totalExpectedPay || 0} रुपये।`
+      : `Worker ${workerName} and Employer ${employerName}. Site ${terms.place || 'not set'}. Daily rate ${terms.dailyRate || 0} rupees for ${terms.days || 0} days, expected total ${terms.totalExpectedPay || 0} rupees.`;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF8F4] text-[#1A1D21]">
-      <ProgressHeader
-        currentStep={currentStep}
-        onNavigate={navigateTo}
-        agreementId={agreementId}
-        isVoid={isVoid}
-        isSealed={Boolean(sealed)}
-        autoVoice={autoVoice}
-        onToggleAutoVoice={() => {
-          if (autoVoice) stopSpeaking();
-          setAutoVoice((prev) => !prev);
-        }}
-        showTour={showTour}
-        onToggleTour={() => {
-          stopSpeaking();
-          setShowTour((prev) => !prev);
-        }}
-        showLiveVoice={showLiveVoice}
-        onToggleLiveVoice={() => setShowLiveVoice((prev) => !prev)}
-      />
+    <MotionConfig reducedMotion="user">
+      <AnimatePresence mode="wait">
+        {!hasEnteredApp ? (
+          <motion.div
+            key="pre-launch-gate"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.2 }}
+          >
+            <PreLaunchLanguageGate
+              initialLang={workerLang}
+              onEnterApp={handleEnterFromGate}
+            />
+          </motion.div>
+        ) : (
+          <motion.div
+            key="main-app-shell"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.2 }}
+            className="min-h-screen flex flex-col bg-[#FAF8F4] text-[#1A1D21]"
+          >
+        <ProgressHeader
+          currentStep={currentStep}
+          workerLang={workerLang}
+          onNavigate={navigateTo}
+          agreementId={agreementId}
+          isVoid={isVoid}
+          isSealed={Boolean(sealed)}
+          autoVoice={autoVoice}
+          onToggleAutoVoice={() => {
+            if (autoVoice) stopSpeaking();
+            setAutoVoice((prev) => !prev);
+          }}
+          showTour={showTour}
+          onToggleTour={() => {
+            stopSpeaking();
+            setShowTour((prev) => !prev);
+          }}
+          showLiveVoice={showLiveVoice}
+          onToggleLiveVoice={() => setShowLiveVoice((prev) => !prev)}
+        />
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-6 sm:py-8 space-y-6">
-        {showLiveVoice && (
-          <GeminiLivePanel
-            selectedLang={workerLang}
-            onNavigateToScreen={(screen) => navigateTo(screen, undefined, true)}
-            onChangeLanguage={(lang) => setWorkerLang(lang)}
-            onUseSampleDeal={() =>
-              loadScenario(SAMPLE_SCENARIOS[0], 'deal', true)
+        <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-6 sm:py-8 space-y-6">
+          {showLiveVoice && (
+            <GeminiLivePanel
+              selectedLang={workerLang}
+              onNavigateToScreen={(screen) => navigateTo(screen, undefined, true)}
+              onChangeLanguage={(lang) => setWorkerLang(lang)}
+              onUseSampleDeal={() =>
+                loadScenario(SAMPLE_SCENARIOS[0], 'deal', true)
+              }
+              onUpdateDealTerms={handleLiveUpdateDealTerms}
+              onConnectionChange={setLiveVoiceActive}
+              compact
+              onClose={() => {
+                setLiveVoiceActive(false);
+                setShowLiveVoice(false);
+              }}
+            />
+          )}
+
+          <div
+            className={
+              showSidebar
+                ? 'grid grid-cols-1 lg:grid-cols-12 gap-8 items-start'
+                : 'w-full'
             }
-            onUpdateDealTerms={handleLiveUpdateDealTerms}
-            onConnectionChange={setLiveVoiceActive}
-            compact
-            onClose={() => {
-              setLiveVoiceActive(false);
-              setShowLiveVoice(false);
-            }}
-          />
-        )}
-
-        <div
-          className={
-            showSidebar
-              ? 'grid grid-cols-1 lg:grid-cols-12 gap-8 items-start'
-              : 'w-full'
-          }
-        >
-          {/* Main Step Canvas */}
-          <div className={showSidebar ? 'lg:col-span-8 space-y-5' : 'space-y-5'}>
-            {showTour && (
-              <VoiceNavigator
-                selectedLang={workerLang}
-                onSelectLang={(lang) => setWorkerLang(lang)}
-                onJumpToStep={(step) => navigateTo(step)}
-                onClose={() => setShowTour(false)}
-              />
-            )}
-
-            {currentStep !== 'helper' && currentStep !== 'keypad' && (
-              <div className="flex items-start justify-between gap-3">
-                <div className="space-y-1">
-                  <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-stone-900">
-                    {stepHeading[currentStep].title}
-                  </h1>
-                  <p className="text-sm sm:text-base text-stone-600">
-                    {stepHeading[currentStep].subtitle}
-                  </p>
+          >
+            {/* Main Step Canvas */}
+            <div className={showSidebar ? 'lg:col-span-8 space-y-5' : 'space-y-5'}>
+              {currentStep === 'language' && (
+                <div className="rounded-2xl border border-stone-200 bg-white px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex-1 min-w-[220px]">
+                    <div className="text-xs font-extrabold text-amber-800">
+                      {copy.positioningTagline}
+                    </div>
+                    <div className="text-xs text-stone-600">
+                      {copy.positioningSubtitle}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <SpeakButton
+                      text={`${copy.positioningTagline}. ${copy.positioningSubtitle}`}
+                      lang={workerLang}
+                      variant="pill"
+                      ariaLabel="Read platform summary aloud"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => navigateTo('finance')}
+                      className="min-h-[44px] px-4 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-extrabold flex items-center gap-2 shrink-0"
+                    >
+                      <Wallet className="w-4 h-4" />
+                      <span>{copy.openWageLedger}</span>
+                    </button>
+                  </div>
                 </div>
-                <SpeakButton
-                  text={STEP_VOICE_GUIDES[workerLang][currentStep]}
-                  lang={workerLang}
-                  variant="primary"
-                  label="Listen"
-                  ariaLabel="Listen to this screen instructions"
+              )}
+
+              {showTour && (
+                <VoiceNavigator
+                  selectedLang={workerLang}
+                  onSelectLang={(lang) => setWorkerLang(lang)}
+                  onJumpToStep={(step) => navigateTo(step)}
+                  onClose={() => setShowTour(false)}
                 />
-              </div>
-            )}
+              )}
+
+              {currentStep !== 'helper' &&
+                currentStep !== 'keypad' &&
+                currentStep !== 'finance' && (
+                <div className="flex items-start justify-between gap-3">
+                  <div className="space-y-1">
+                    <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-stone-900">
+                      {stepHeading[currentStep].title}
+                    </h1>
+                    <p className="text-sm sm:text-base text-stone-600">
+                      {stepHeading[currentStep].subtitle}
+                    </p>
+                  </div>
+                  <SpeakButton
+                    text={STEP_VOICE_GUIDES[workerLang][currentStep]}
+                    lang={workerLang}
+                    variant="primary"
+                    label={copy.listen}
+                    ariaLabel="Listen to this screen instructions"
+                  />
+                </div>
+              )}
+
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={currentStep}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  transition={{ duration: 0.2 }}
+                >
 
             {currentStep === 'language' && (
               <LanguageStep
@@ -634,6 +885,7 @@ export default function App() {
                 onUpdateDocumentCheck={setDocumentCheck}
                 onSealNow={(docCheck) => computeAndSeal(docCheck)}
                 onGoToCheckIn={() => navigateTo('checkin')}
+                onGoToFinance={() => navigateTo('finance')}
               />
             )}
 
@@ -643,10 +895,12 @@ export default function App() {
                 workerLang={workerLang}
                 terms={terms}
                 checkIns={checkIns}
+                settledTotal={financeSummary.totalSettled}
                 onAddCheckIn={(entry) =>
                   setCheckIns((prev) => [...prev, entry])
                 }
                 onGoToDispute={() => navigateTo('dispute')}
+                onOpenFinance={() => navigateTo('finance')}
               />
             )}
 
@@ -658,7 +912,43 @@ export default function App() {
                 employerLang={employerLang}
                 terms={terms}
                 checkIns={checkIns}
+                settledTotal={financeSummary.totalSettled}
                 onGoToHelper={() => navigateTo('helper')}
+                onOpenFinance={() => navigateTo('finance')}
+              />
+            )}
+
+            {currentStep === 'finance' && (
+              <FinanceHub
+                agreementId={agreementId}
+                workerName={workerName}
+                employerName={employerName}
+                workerLang={workerLang}
+                terms={terms}
+                checkIns={checkIns}
+                ledger={ledger}
+                sealed={sealed}
+                isConfirmed={isConfirmed}
+                savedAgreements={savedAgreements}
+                consentLogs={consentLogs}
+                onAddLedgerEntry={handleAddLedgerEntry}
+                onConfirmLedgerEntry={handleConfirmLedgerEntry}
+                onDisputeLedgerEntry={handleDisputeLedgerEntry}
+                onSimulateConflict={handleSimulateConflict}
+                onResolveDisputedEntry={handleResolveDisputedEntry}
+                onGrantConsent={(rec) =>
+                  setConsentLogs((prev) => [rec, ...prev])
+                }
+                onRevokeConsent={(id) =>
+                  setConsentLogs((prev) =>
+                    prev.map((c) => (c.id === id ? { ...c, revoked: true } : c))
+                  )
+                }
+                onLoadConstructionDemo={() =>
+                  loadScenario(SAMPLE_SCENARIOS[0], 'finance', true)
+                }
+                onOpenIvrSimulation={() => navigateTo('keypad')}
+                onOpenHelperDesk={() => navigateTo('helper')}
               />
             )}
 
@@ -671,6 +961,7 @@ export default function App() {
                 terms={terms}
                 sealed={sealed}
                 checkIns={checkIns}
+                financeSummary={financeSummary}
                 caseNotes={caseNotes}
                 onChangeCaseNotes={setCaseNotes}
               />
@@ -678,186 +969,232 @@ export default function App() {
 
             {currentStep === 'keypad' && (
               <KeypadMode
+                agreementId={agreementId}
+                verificationCode={verification.code}
                 workerName={workerName}
                 workerLang={workerLang}
                 terms={terms}
+                checkIns={checkIns}
+                ledger={ledger}
+                savedAgreements={savedAgreements}
+                onConfirmPendingEntry={(entryId) =>
+                  handleConfirmLedgerEntry(entryId, 'worker')
+                }
               />
             )}
 
-            {/* Mobile-accessible mode & reset links */}
-            {showSidebar && (
-              <div className="lg:hidden pt-4 border-t border-stone-200 grid grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={() => navigateTo('helper')}
-                  className="min-h-[56px] rounded-2xl border border-stone-300 bg-white text-stone-900 font-bold text-sm flex items-center justify-center gap-2"
-                >
-                  <Scale className="w-4 h-4" />
-                  <span>Helper View</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={resetFreshDeal}
-                  className="min-h-[56px] rounded-2xl border border-stone-300 bg-white text-stone-900 font-bold text-sm flex items-center justify-center gap-2"
-                >
-                  <RotateCcw className="w-4 h-4" />
-                  <span>Fresh Deal</span>
-                </button>
-              </div>
-            )}
-          </div>
+                </motion.div>
+              </AnimatePresence>
 
-          {/* Desktop Witness Summary Sidebar */}
-          {showSidebar && (
-            <aside className="hidden lg:block lg:col-span-4 sticky top-28 space-y-4">
-              <div className="rounded-3xl border border-stone-200 bg-white p-5 space-y-4">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono-tabular text-xs font-bold text-stone-500">
-                    {agreementId}
-                  </span>
-                  <span
-                    className={`text-xs font-extrabold ${
-                      isVoid
-                        ? 'text-red-700'
-                        : sealed
-                        ? 'text-emerald-800'
-                        : 'text-amber-800'
-                    }`}
-                  >
-                    {isVoid ? 'Void' : sealed ? 'Sealed' : 'In Progress'}
-                  </span>
-                </div>
-
-                <div className="space-y-2 border-t border-stone-100 pt-3 text-sm">
-                  <div className="flex justify-between">
-                    <span className="text-stone-500">Worker</span>
-                    <span className="font-bold text-stone-900">
-                      {workerName} · {LANGUAGES[workerLang].nativeName}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-stone-500">Employer</span>
-                    <span className="font-bold text-stone-900">
-                      {employerName} · {LANGUAGES[employerLang].nativeName}
-                    </span>
-                  </div>
-                  <div className="flex justify-between gap-2">
-                    <span className="text-stone-500">Place</span>
-                    <span className="font-bold text-stone-900 text-right truncate">
-                      {terms.place || '—'}
-                    </span>
-                  </div>
-                  <div className="flex justify-between gap-2">
-                    <span className="text-stone-500">Rate &amp; Days</span>
-                    <span className="font-bold text-stone-900 tabular-nums">
-                      {terms.dailyRate ? `₹${terms.dailyRate}/day` : '—'}
-                      {terms.days ? ` · ${terms.days}d` : ''}
-                    </span>
-                  </div>
-                  {terms.timings && (
-                    <div className="flex justify-between gap-2">
-                      <span className="text-stone-500">Timings</span>
-                      <span className="font-bold text-stone-900 text-right">
-                        {terms.timings}
-                      </span>
-                    </div>
-                  )}
-                  <div className="flex justify-between">
-                    <span className="text-stone-500">Expected Total</span>
-                    <span className="font-extrabold text-stone-900 tabular-nums">
-                      {terms.totalExpectedPay
-                        ? `₹${terms.totalExpectedPay.toLocaleString('en-IN')}`
-                        : '—'}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="border-t border-stone-100 pt-3 space-y-2">
-                  <div className="text-xs font-bold text-stone-500">
-                    Load Prebuilt Scenario
-                  </div>
-                  {SAMPLE_SCENARIOS.map((sc) => (
-                    <button
-                      key={sc.id}
-                      type="button"
-                      onClick={() => loadScenario(sc, 'deal')}
-                      className="w-full min-h-[48px] px-3.5 py-2 rounded-xl border border-stone-200 hover:border-amber-500 bg-[#FAF8F4] text-left transition-colors"
-                    >
-                      <div className="text-xs font-extrabold text-stone-900">
-                        {sc.title}
-                      </div>
-                      <div className="text-[11px] text-stone-600">
-                        {sc.subtitle}
-                      </div>
-                    </button>
-                  ))}
-
+              {/* Mobile-accessible mode & reset links */}
+              {showSidebar && (
+                <div className="lg:hidden pt-4 border-t border-stone-200 grid grid-cols-3 gap-2.5">
                   <button
                     type="button"
-                    onClick={resetFreshDeal}
-                    className="w-full min-h-[48px] px-3.5 rounded-xl border border-stone-200 hover:bg-stone-100 text-xs font-bold text-stone-700 flex items-center justify-center gap-2"
+                    onClick={() => navigateTo('finance')}
+                    className="min-h-[56px] rounded-2xl bg-stone-900 text-white font-bold text-xs flex items-center justify-center gap-1.5 px-2"
                   >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>Start Fresh Blank Deal</span>
+                    <Wallet className="w-4 h-4" />
+                    <span>{copy.wageLedgerNav}</span>
                   </button>
-                </div>
-
-                {savedAgreements.length > 0 && (
-                  <div className="border-t border-stone-100 pt-3 space-y-2">
-                    <div className="text-xs font-bold text-emerald-800">
-                      Saved in Browser (IndexedDB)
-                    </div>
-                    <div className="space-y-1.5 max-h-[160px] overflow-y-auto">
-                      {savedAgreements.map((rec) => (
-                        <button
-                          key={rec.agreementId}
-                          type="button"
-                          onClick={() => applySavedRecord(rec)}
-                          className={`w-full min-h-[44px] px-3 py-2 rounded-xl border text-left transition-colors ${
-                            rec.agreementId === agreementId
-                              ? 'border-emerald-600 bg-emerald-50'
-                              : 'border-stone-200 hover:border-stone-300 bg-white'
-                          }`}
-                        >
-                          <div className="text-xs font-extrabold text-stone-900 truncate">
-                            {rec.workerName} &amp; {rec.employerName}
-                          </div>
-                          <div className="text-[11px] text-stone-600 truncate">
-                            {rec.agreementId} · {rec.status === 'sealed' ? 'Sealed' : 'Confirmed'}
-                          </div>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                <div className="border-t border-stone-100 pt-3 grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => navigateTo('helper')}
-                    className="min-h-[48px] rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-900 text-xs font-bold flex items-center justify-center gap-1.5"
+                    className="min-h-[56px] rounded-2xl border border-stone-300 bg-white text-stone-900 font-bold text-xs flex items-center justify-center gap-1.5 px-2"
                   >
                     <Scale className="w-4 h-4" />
-                    <span>Helper View</span>
+                    <span>{copy.helperView}</span>
                   </button>
                   <button
                     type="button"
-                    onClick={() => navigateTo('keypad')}
-                    className="min-h-[48px] rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-900 text-xs font-bold flex items-center justify-center gap-1.5"
+                    onClick={resetFreshDeal}
+                    className="min-h-[56px] rounded-2xl border border-stone-300 bg-white text-stone-900 font-bold text-xs flex items-center justify-center gap-1.5 px-2"
                   >
-                    <Phone className="w-4 h-4" />
-                    <span>Keypad Mode</span>
+                    <RotateCcw className="w-4 h-4" />
+                    <span>{copy.freshDeal}</span>
                   </button>
                 </div>
+              )}
+            </div>
 
-                <p className="text-[11px] text-stone-500 leading-relaxed border-t border-stone-100 pt-3">
-                  Prototype honesty: Voice matching, document matching, and telephony are simulated in this browser app. Confirmed agreements are saved locally in IndexedDB with no backend.
-                </p>
-              </div>
-            </aside>
-          )}
-        </div>
-      </main>
-    </div>
+            {/* Desktop Witness Summary Sidebar */}
+            {showSidebar && (
+              <aside className="hidden lg:block lg:col-span-4 sticky top-28 space-y-4">
+                <div className="rounded-3xl border border-stone-200 bg-white p-5 space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono-tabular text-xs font-bold text-stone-500">
+                      {agreementId}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`text-xs font-extrabold ${
+                          isVoid
+                            ? 'text-red-700'
+                            : sealed
+                            ? 'text-emerald-800'
+                            : 'text-amber-800'
+                        }`}
+                      >
+                        {isVoid ? 'Void' : sealed ? 'Sealed' : 'In Progress'}
+                      </span>
+                      <SpeakButton
+                        text={sidebarSpeech}
+                        lang={workerLang}
+                        variant="pill"
+                        ariaLabel="Read deal summary sidebar aloud"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-2 border-t border-stone-100 pt-3 text-sm">
+                    <div className="flex justify-between">
+                      <span className="text-stone-500">{copy.workerLabel}</span>
+                      <span className="font-bold text-stone-900">
+                        {workerName} · {LANGUAGES[workerLang].nativeName}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-stone-500">{copy.employerLabel}</span>
+                      <span className="font-bold text-stone-900">
+                        {employerName} · {LANGUAGES[employerLang].nativeName}
+                      </span>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <span className="text-stone-500">Place</span>
+                      <span className="font-bold text-stone-900 text-right truncate">
+                        {terms.place || '—'}
+                      </span>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <span className="text-stone-500">Rate &amp; Days</span>
+                      <span className="font-bold text-stone-900 tabular-nums">
+                        {terms.dailyRate ? `₹${terms.dailyRate}/day` : '—'}
+                        {terms.days ? ` · ${terms.days}d` : ''}
+                      </span>
+                    </div>
+                    {terms.timings && (
+                      <div className="flex justify-between gap-2">
+                        <span className="text-stone-500">Timings</span>
+                        <span className="font-bold text-stone-900 text-right">
+                          {terms.timings}
+                        </span>
+                      </div>
+                    )}
+                    <div className="flex justify-between">
+                      <span className="text-stone-500">Expected Total</span>
+                      <span className="font-extrabold text-stone-900 tabular-nums">
+                        {terms.totalExpectedPay
+                          ? `₹${terms.totalExpectedPay.toLocaleString('en-IN')}`
+                          : '—'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="border-t border-stone-100 pt-3 space-y-2">
+                    <div className="text-xs font-bold text-stone-500">
+                      {copy.demoScenariosHeading}
+                    </div>
+                    {SAMPLE_SCENARIOS.map((sc) => (
+                      <button
+                        key={sc.id}
+                        type="button"
+                        onClick={() => loadScenario(sc, 'deal')}
+                        className="w-full min-h-[48px] px-3.5 py-2 rounded-xl border border-stone-200 hover:border-amber-500 bg-[#FAF8F4] text-left transition-colors"
+                      >
+                        <div className="text-xs font-extrabold text-stone-900">
+                          {sc.title}
+                        </div>
+                        <div className="text-[11px] text-stone-600">
+                          {sc.subtitle}
+                        </div>
+                      </button>
+                    ))}
+
+                    <button
+                      type="button"
+                      onClick={resetFreshDeal}
+                      className="w-full min-h-[48px] px-3.5 rounded-xl border border-stone-200 hover:bg-stone-100 text-xs font-bold text-stone-700 flex items-center justify-center gap-2"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>{copy.freshDeal}</span>
+                    </button>
+                  </div>
+
+                  {savedAgreements.length > 0 && (
+                    <div className="border-t border-stone-100 pt-3 space-y-2">
+                      <div className="text-xs font-bold text-emerald-800">
+                        {copy.savedOnDevice}
+                      </div>
+                      <div className="space-y-1.5 max-h-[160px] overflow-y-auto">
+                        {savedAgreements.map((rec) => (
+                          <button
+                            key={rec.agreementId}
+                            type="button"
+                            onClick={() => applySavedRecord(rec)}
+                            className={`w-full min-h-[44px] px-3 py-2 rounded-xl border text-left transition-colors ${
+                              rec.agreementId === agreementId
+                                ? 'border-emerald-600 bg-emerald-50'
+                                : 'border-stone-200 hover:border-stone-300 bg-white'
+                            }`}
+                          >
+                            <div className="text-xs font-extrabold text-stone-900 truncate">
+                              {rec.workerName} &amp; {rec.employerName}
+                            </div>
+                            <div className="text-[11px] text-stone-600 truncate">
+                              {rec.agreementId} · {rec.status === 'sealed' ? 'Sealed' : 'Confirmed'}
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="border-t border-stone-100 pt-3 space-y-2">
+                    <button
+                      type="button"
+                      onClick={() => navigateTo('finance')}
+                      className="w-full min-h-[48px] px-3.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-extrabold flex items-center justify-between gap-2"
+                    >
+                      <span className="flex items-center gap-2">
+                        <Wallet className="w-4 h-4 text-amber-400" />
+                        <span>{copy.wageLedgerNav}</span>
+                      </span>
+                      <span className="tabular-nums text-amber-400">
+                        Due {formatRupees(financeSummary.remainingBalance)}
+                      </span>
+                    </button>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => navigateTo('helper')}
+                        className="min-h-[48px] rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-900 text-xs font-bold flex items-center justify-center gap-1.5"
+                      >
+                        <Scale className="w-4 h-4" />
+                        <span>{copy.helperView}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => navigateTo('keypad')}
+                        className="min-h-[48px] rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-900 text-xs font-bold flex items-center justify-center gap-1.5"
+                      >
+                        <Phone className="w-4 h-4" />
+                        <span>{copy.ivrKeypadNav}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <p className="text-[11px] text-stone-500 leading-relaxed border-t border-stone-100 pt-3">
+                    {copy.positioningTagline}. Voice matching, document matching, and toll-free IVR are simulated locally in this browser app.
+                  </p>
+                </div>
+              </aside>
+            )}
+          </div>
+        </main>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </MotionConfig>
   );
 }

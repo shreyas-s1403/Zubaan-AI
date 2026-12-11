@@ -7,8 +7,10 @@ import {
   Trash2,
   UserCheck,
 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useRef, useState } from 'react';
-import { LANGUAGES, SAMPLE_HINDI_DEAL } from '../data/samples';
+import { UI_COPY } from '../data/i18n';
+import { LANGUAGES, SAMPLE_HINDI_DEAL, SAMPLE_TAMIL_DEAL } from '../data/samples';
 import { LanguageCode, PartyRole, TranscriptEntry } from '../types';
 import {
   RecognitionHandle,
@@ -39,6 +41,7 @@ export function DealStep({
   onClearTranscript,
   onExtractTerms,
 }: DealStepProps) {
+  const copy = UI_COPY[workerLang] || UI_COPY.en;
   const [activeMic, setActiveMic] = useState<PartyRole | null>(null);
   const [interimText, setInterimText] = useState('');
   const [micNotice, setMicNotice] = useState<string | null>(null);
@@ -94,20 +97,21 @@ export function DealStep({
     });
   };
 
-  const handleUseSampleDeal = () => {
+  const handleUseSampleDeal = (sampleLang: 'ta' | 'hi') => {
     setMicNotice(null);
+    const sampleText = sampleLang === 'ta' ? SAMPLE_TAMIL_DEAL : SAMPLE_HINDI_DEAL;
     onAddEntry({
       id: `sample-${Date.now()}`,
       speaker: 'worker',
       speakerName: workerName,
-      language: 'hi',
-      text: SAMPLE_HINDI_DEAL,
+      language: sampleLang,
+      text: sampleText,
       timestamp: new Date().toLocaleTimeString([], {
         hour: '2-digit',
         minute: '2-digit',
       }),
     });
-    speakText(SAMPLE_HINDI_DEAL, 'hi');
+    speakText(sampleText, sampleLang);
   };
 
   const handleAddTyped = (e: React.FormEvent) => {
@@ -203,31 +207,42 @@ export function DealStep({
         </button>
       </div>
 
-      {/* Prominent Sample Deal Button */}
-      <div className="rounded-3xl border border-amber-300 bg-amber-50 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-        <div className="flex items-start gap-3">
-          <SpeakButton
-            text={SAMPLE_HINDI_DEAL}
-            lang="hi"
-            ariaLabel="Hear sample Hindi deal"
-          />
-          <div>
-            <div className="text-xs font-bold text-amber-900">
-              No microphone needed
-            </div>
-            <div className="text-sm font-semibold text-stone-800 mt-0.5">
-              &ldquo;{SAMPLE_HINDI_DEAL}&rdquo;
+      {/* Prominent Tamil OMR Primary Sample Deal + Hindi Fallback */}
+      <div className="rounded-3xl border border-amber-300 bg-amber-50 p-4 space-y-3">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <SpeakButton
+              text={SAMPLE_TAMIL_DEAL}
+              lang="ta"
+              ariaLabel="Hear Tamil OMR sample deal"
+            />
+            <div>
+              <div className="text-xs font-bold text-amber-900">
+                தமிழ் OMR சென்னை மாதிரி · No microphone needed
+              </div>
+              <div className="text-sm font-semibold text-stone-800 mt-0.5">
+                &ldquo;{SAMPLE_TAMIL_DEAL}&rdquo;
+              </div>
             </div>
           </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => handleUseSampleDeal('ta')}
+              className="min-h-[52px] px-4 py-2.5 rounded-2xl bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-sm flex items-center gap-2 shrink-0 transition-colors"
+            >
+              <Sparkles className="w-4 h-4" aria-hidden="true" />
+              <span>Use Tamil OMR Deal</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleUseSampleDeal('hi')}
+              className="min-h-[52px] px-3.5 py-2.5 rounded-2xl border border-amber-400 bg-white hover:bg-amber-100 text-amber-950 font-bold text-xs shrink-0 transition-colors"
+            >
+              Hindi Sample
+            </button>
+          </div>
         </div>
-        <button
-          type="button"
-          onClick={handleUseSampleDeal}
-          className="min-h-[56px] px-5 py-3 rounded-2xl bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-sm flex items-center gap-2 shrink-0 transition-colors"
-        >
-          <Sparkles className="w-5 h-5" aria-hidden="true" />
-          <span>Use sample deal</span>
-        </button>
       </div>
 
       {micNotice && (
@@ -240,10 +255,14 @@ export function DealStep({
       {!micAvailable && !micNotice && (
         <div className="rounded-2xl border border-stone-200 bg-stone-100 px-4 py-3 text-xs font-medium text-stone-700 flex items-center justify-between gap-2">
           <span>
-            Speech recognition is not active in this browser tab. Use &ldquo;Use sample deal&rdquo; or type below.
+            Speech recognition is not active in this browser tab. Use &ldquo;Use Tamil OMR Deal&rdquo; or type below.
           </span>
           <SpeakButton
-            text="Speech recognition is not active here. Press Use sample deal or type below."
+            text={
+              workerLang === 'ta'
+                ? 'மைக் செயல்படவில்லை. தமிழ் OMR மாதிரி பொத்தானை அழுத்தவும் அல்லது கீழே தட்டச்சு செய்யவும்.'
+                : 'Speech recognition is not active here. Press Use sample deal or type below.'
+            }
             lang={workerLang}
           />
         </div>
@@ -262,7 +281,7 @@ export function DealStep({
                   text={transcript.map((t) => `${t.speakerName}: ${t.text}`).join('. ')}
                   lang={workerLang}
                   variant="pill"
-                  label="Read All"
+                  label={copy.readAll}
                   ariaLabel="Read full transcript aloud"
                 />
                 <button
@@ -281,34 +300,41 @@ export function DealStep({
         <div className="min-h-[110px] space-y-2.5">
           {transcript.length === 0 && !interimText ? (
             <div className="text-sm text-stone-500 py-6 text-center">
-              Tap a microphone button above, or press &ldquo;Use sample deal&rdquo;.
+              Tap a microphone button above, or press &ldquo;Use Tamil OMR Deal&rdquo;.
             </div>
           ) : (
-            transcript.map((entry) => (
-              <div
-                key={entry.id}
-                className={`rounded-2xl p-3.5 border flex items-start justify-between gap-3 ${
-                  entry.speaker === 'worker'
-                    ? 'bg-amber-50/70 border-amber-200'
-                    : 'bg-stone-50 border-stone-200'
-                }`}
-              >
-                <div className="min-w-0">
-                  <div className="text-xs font-bold text-stone-600 mb-1">
-                    {entry.speakerName} · {LANGUAGES[entry.language].name} ·{' '}
-                    {entry.timestamp}
+            <AnimatePresence initial={false}>
+              {transcript.map((entry) => (
+                <motion.div
+                  key={entry.id}
+                  layout
+                  initial={{ opacity: 0, x: -16, y: 6 }}
+                  animate={{ opacity: 1, x: 0, y: 0 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                  className={`rounded-2xl p-3.5 border flex items-start justify-between gap-3 ${
+                    entry.speaker === 'worker'
+                      ? 'bg-amber-50/70 border-amber-200'
+                      : 'bg-stone-50 border-stone-200'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-stone-600 mb-1">
+                      {entry.speakerName} · {LANGUAGES[entry.language].name} ·{' '}
+                      {entry.timestamp}
+                    </div>
+                    <div className="text-base font-semibold text-stone-900">
+                      {entry.text}
+                    </div>
                   </div>
-                  <div className="text-base font-semibold text-stone-900">
-                    {entry.text}
-                  </div>
-                </div>
-                <SpeakButton
-                  text={entry.text}
-                  lang={entry.language}
-                  ariaLabel={`Hear ${entry.speakerName} transcript line`}
-                />
-              </div>
-            ))
+                  <SpeakButton
+                    text={entry.text}
+                    lang={entry.language}
+                    ariaLabel={`Hear ${entry.speakerName} transcript line`}
+                  />
+                </motion.div>
+              ))}
+            </AnimatePresence>
           )}
 
           {interimText && (

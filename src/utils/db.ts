@@ -1,8 +1,10 @@
 import {
   AgreementTerms,
   CheckInEntry,
+  ConsentShareRecord,
   DocumentCheck,
   LanguageCode,
+  LedgerEntry,
   ReadBackState,
   SealedEvidence,
   StepId,
@@ -26,6 +28,8 @@ export interface StoredAgreementRecord {
   documentCheck: DocumentCheck;
   sealed: SealedEvidence | null;
   checkIns: CheckInEntry[];
+  ledger?: LedgerEntry[];
+  consentLogs?: ConsentShareRecord[];
   caseNotes: string;
 }
 

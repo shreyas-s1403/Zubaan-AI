@@ -45,8 +45,9 @@ const SCREEN_LABELS: Record<StepId, string> = {
   seal: 'Sealed Evidence Card',
   checkin: 'Daily & Weekly Check-In',
   dispute: 'Dispute & Settlement',
+  finance: 'Digital Wage Ledger & Dashboard',
   helper: 'Helper Case Desk',
-  keypad: 'Button-Phone Keypad Mode',
+  keypad: 'Feature-Phone IVR Mode',
 };
 
 const QUICK_COMMANDS = [

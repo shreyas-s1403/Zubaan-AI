@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { LANGUAGES, buildReadBackScript } from '../data/samples';
 import { AgreementTerms, CheckInEntry, LanguageCode } from '../types';
 import { speakText } from '../utils/speech';
+import { AnimatedCheckmark } from './AnimatedCheckmark';
 import { SpeakButton } from './SpeakButton';
 import { TermsCardGrid } from './TermsCardGrid';
 
@@ -20,7 +21,9 @@ interface DisputeStepProps {
   employerLang: LanguageCode;
   terms: AgreementTerms;
   checkIns: CheckInEntry[];
+  settledTotal?: number;
   onGoToHelper: () => void;
+  onOpenFinance?: () => void;
 }
 
 export function DisputeStep({
@@ -30,7 +33,9 @@ export function DisputeStep({
   employerLang,
   terms,
   checkIns,
+  settledTotal,
   onGoToHelper,
+  onOpenFinance,
 }: DisputeStepProps) {
   const [disputeOpened, setDisputeOpened] = useState(false);
   const [replayingSide, setReplayingSide] = useState<string | null>(null);
@@ -40,9 +45,10 @@ export function DisputeStep({
   const confirmedDays = checkIns.filter(
     (c) => c.type === 'work' && c.confirmed
   ).length;
-  const totalPaid = checkIns
+  const checkInPaid = checkIns
     .filter((c) => c.type === 'payment' && c.confirmed)
     .reduce((sum, c) => sum + (c.amount || 0), 0);
+  const totalPaid = settledTotal !== undefined ? settledTotal : checkInPaid;
   const dailyRate = terms.dailyRate || 0;
   const earned = confirmedDays * dailyRate;
   const balanceDue = Math.max(0, earned - totalPaid);
@@ -120,7 +126,11 @@ export function DisputeStep({
                   </span>
                 </div>
                 <SpeakButton
-                  text={`${confirmedDays} days confirmed worked. ${totalPaid} rupees paid so far. Balance due is ${balanceDue} rupees.`}
+                  text={
+                    workerLang === 'ta'
+                      ? `${confirmedDays} நாட்கள் வேலை. ${totalPaid} ரூபாய் வழங்கப்பட்டது. மீதி ${balanceDue} ரூபாய்.`
+                      : `${confirmedDays} days confirmed worked. ${totalPaid} rupees paid so far. Balance due is ${balanceDue} rupees.`
+                  }
                   lang={workerLang}
                   variant="pill"
                   ariaLabel="Read check-in timeline summary aloud"
@@ -199,7 +209,11 @@ export function DisputeStep({
                   Suggested Settlement
                 </h3>
                 <SpeakButton
-                  text={`Suggested settlement: ${confirmedDays} days times ${dailyRate} rupees equals ${earned} rupees. Minus ${totalPaid} rupees already paid. Balance due is ${balanceDue} rupees.`}
+                  text={
+                    workerLang === 'ta'
+                      ? `பரிந்துரைக்கப்பட்ட தீர்வு: ${confirmedDays} நாட்கள், மொத்தம் ${earned} ரூபாய். கழித்து ${totalPaid} ரூபாய், மீதி ${balanceDue} ரூபாய்.`
+                      : `Suggested settlement: ${confirmedDays} days times ${dailyRate} rupees equals ${earned} rupees. Minus ${totalPaid} rupees already paid. Balance due is ${balanceDue} rupees.`
+                  }
                   lang={workerLang}
                   variant="primary"
                   ariaLabel="Read suggested settlement aloud"
@@ -238,13 +252,19 @@ export function DisputeStep({
                 onClick={() => {
                   setSettledMarked(true);
                   speakText(
-                    `Suggested settlement is ${balanceDue} rupees.`,
+                    workerLang === 'ta'
+                      ? `மீதித் தொகை ${balanceDue} ரூபாய் தீர்வு உறுதி செய்யப்பட்டது.`
+                      : `Suggested settlement is ${balanceDue} rupees.`,
                     workerLang
                   );
                 }}
                 className="w-full min-h-[56px] rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-base flex items-center justify-center gap-2"
               >
-                <Check className="w-5 h-5" />
+                {settledMarked ? (
+                  <AnimatedCheckmark size={18} tone="white" />
+                ) : (
+                  <Check className="w-5 h-5" />
+                )}
                 <span>
                   {settledMarked
                     ? `Marked Settled for ₹${balanceDue.toLocaleString('en-IN')}`
@@ -254,6 +274,16 @@ export function DisputeStep({
             </section>
           )}
         </div>
+      )}
+
+      {onOpenFinance && (
+        <button
+          type="button"
+          onClick={onOpenFinance}
+          className="w-full min-h-[56px] rounded-2xl border border-stone-300 bg-white hover:bg-stone-50 text-stone-900 font-extrabold text-sm"
+        >
+          Open Wage Ledger &amp; Discrepancy Analysis
+        </button>
       )}
     </div>
   );
