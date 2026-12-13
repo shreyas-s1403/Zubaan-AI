@@ -11,7 +11,10 @@ export type StepId =
   | 'dispute'
   | 'finance'
   | 'helper'
-  | 'keypad';
+  | 'keypad'
+  | 'lab'
+  | 'impact'
+  | 'statement';
 
 export type PartyRole = 'worker' | 'employer';
 
@@ -23,6 +26,8 @@ export interface LanguageOption {
   greeting: string;
   haanWord: string;
   nahiWord: string;
+  haanNativeWord: string;
+  nahiNativeWord: string;
   haanAliases: string[];
   nahiAliases: string[];
 }
@@ -207,3 +212,131 @@ export interface SampleScenario {
   initialCheckIns: CheckInEntry[];
   initialLedger: Omit<LedgerEntry, 'prevHash' | 'entryHash'>[];
 }
+
+export type RoomEventType =
+  | 'agreement_created'
+  | 'confirmed_by_both'
+  | 'drift_caught'
+  | 'dispute_opened'
+  | 'dispute_resolved_by_replay'
+  | 'dispute_escalated'
+  | 'statement_generated'
+  | 'certificate_generated'
+  | 'lender_link_created';
+
+export interface RoomEvent {
+  type: RoomEventType;
+  timestamp: string;
+  agreementId: string;
+}
+
+export type PaydayMode = 'cash' | 'upi' | 'bank';
+
+export interface PaydayPaymentRecord {
+  id: string;
+  agreementId: string;
+  amountDue: number;
+  amountPaid: number;
+  mode: PaydayMode;
+  referenceNumber: string;
+  referenceLabel: 'recorded, not verified';
+  workerConfirmed: boolean;
+  workerConfirmedAt?: string;
+  employerConfirmed: boolean;
+  employerConfirmedAt?: string;
+  difference: number;
+  createdAt: string;
+  note?: string;
+}
+
+export interface SchemeConstants {
+  checkedLabel: string;
+  enrolmentCycle: string;
+  pmsby: {
+    name: string;
+    annualPremium: number;
+    minAge: number;
+    maxAge: number;
+    description: string;
+  };
+  pmjjby: {
+    name: string;
+    annualPremium: number;
+    minAge: number;
+    maxAge: number;
+    description: string;
+  };
+}
+
+export interface LenderReadOnlyStatement {
+  agreementId: string;
+  workerName: string;
+  employerName: string;
+  workType: string;
+  place: string;
+  periodLabel: string;
+  confirmedDays: number;
+  dailyRate: number;
+  totalEarned: number;
+  totalPaid: number;
+  remainingBalance: number;
+  verifiedStatus: string;
+  sha256Short: string;
+  purpose: string;
+  recipientLabel: string;
+  notice: string;
+}
+
+export interface LenderShareLinkRecord {
+  token: string;
+  roomId: string;
+  agreementId: string;
+  createdAt: string;
+  expiresAt: string;
+  revoked: boolean;
+  viewCount: number;
+  statement: LenderReadOnlyStatement;
+}
+
+export type DriftErrorKind =
+  | 'none'
+  | 'unit_per_day_to_month'
+  | 'rate_number'
+  | 'wrong_payday'
+  | 'wrong_advance'
+  | 'wrong_days';
+
+export interface DriftLabCase {
+  id: string;
+  sourceLang: 'ta' | 'hi' | 'en';
+  targetLang: 'en' | 'ta' | 'hi';
+  sourceText: string;
+  handTranslation: string;
+  plantedError: DriftErrorKind;
+  plantedDescription: string;
+}
+
+export interface DriftCheckFinding {
+  field: string;
+  sourceValue: string;
+  translatedValue: string;
+  reason: string;
+}
+
+export interface DriftLabResult {
+  caseItem: DriftLabCase;
+  caught: boolean;
+  findings: DriftCheckFinding[];
+  outcome: 'caught' | 'missed' | 'clean_pass' | 'false_alarm';
+}
+
+export interface ImpactAssumptions {
+  telephonyRsPerMinute: number;
+  aiCostRsPerCall: number;
+  aiCallsPerAgreement: number;
+  minutesPerAgreement: number;
+  agreementsPerWorkerPerMonth: number;
+  checkInMinutesPerWorkerPerMonth: number;
+  contractorPricePerWorkerPerMonth: number;
+}
+

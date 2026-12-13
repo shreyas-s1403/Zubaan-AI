@@ -4,9 +4,11 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CheckInStep } from './components/CheckInStep';
 import { DealStep } from './components/DealStep';
 import { DisputeStep } from './components/DisputeStep';
-import { FinanceHub } from './components/FinanceHub';
+import { DriftLabPage } from './components/DriftLabPage';
+import { FinanceHub, FinanceTabId } from './components/FinanceHub';
 import { GeminiLivePanel, LiveDealUpdate } from './components/GeminiLivePanel';
 import { HelperView } from './components/HelperView';
+import { ImpactPage } from './components/ImpactPage';
 import { KeypadMode } from './components/KeypadMode';
 import { LanguageStep } from './components/LanguageStep';
 import { PreLaunchLanguageGate } from './components/PreLaunchLanguageGate';
@@ -14,11 +16,17 @@ import { ProgressHeader } from './components/ProgressHeader';
 import { ReadBackStep } from './components/ReadBackStep';
 import { SealStep } from './components/SealStep';
 import { SpeakButton } from './components/SpeakButton';
+import { StatementViewerPage } from './components/StatementViewerPage';
 import { TermsStep } from './components/TermsStep';
 import { VerifyStep } from './components/VerifyStep';
 import { VoiceNavigator } from './components/VoiceNavigator';
 import { UI_COPY } from './data/i18n';
-import { LANGUAGES, SAMPLE_SCENARIOS, STEP_VOICE_GUIDES } from './data/samples';
+import {
+  HISTORICAL_WORKER_RECORDS,
+  LANGUAGES,
+  SAMPLE_SCENARIOS,
+  STEP_VOICE_GUIDES,
+} from './data/samples';
 import {
   AgreementTerms,
   AssuranceLevel,
@@ -28,8 +36,13 @@ import {
   LanguageCode,
   LedgerEntry,
   LedgerEntryCategory,
+  LenderShareLinkRecord,
   PartyRole,
+  PaydayMode,
+  PaydayPaymentRecord,
   ReadBackState,
+  RoomEvent,
+  RoomEventType,
   SampleScenario,
   SealedEvidence,
   StepId,
@@ -49,6 +62,16 @@ import {
   recomputeLedgerChain,
 } from './utils/finance';
 import { extractTermsFromTranscript, getFirstMissingField } from './utils/parser';
+import {
+  buildProofOfEarningsPdfBlob,
+  triggerPdfDownload,
+} from './utils/pdfExport';
+import {
+  fetchRoomEvents,
+  fetchRoomLenderLinks,
+  getOrCreateRoomId,
+  recordRoomEvent,
+} from './utils/roomEvents';
 import { speakText, stopSpeaking } from './utils/speech';
 
 const EMPTY_TERMS: AgreementTerms = {
@@ -70,11 +93,57 @@ function makeAgreementId(): string {
   return `ZBN-2026-${Math.floor(1000 + Math.random() * 9000)}`;
 }
 
+function parseRouteFromPath(pathname: string): {
+  step: StepId;
+  statementToken: string | null;
+  deepLinked: boolean;
+} {
+  const clean = pathname.replace(/\/+$/, '') || '/';
+  if (clean === '/lab') {
+    return { step: 'lab', statementToken: null, deepLinked: true };
+  }
+  if (clean === '/impact') {
+    return { step: 'impact', statementToken: null, deepLinked: true };
+  }
+  if (clean === '/dispute') {
+    return { step: 'dispute', statementToken: null, deepLinked: true };
+  }
+  if (clean.startsWith('/statement/')) {
+    const token = decodeURIComponent(clean.slice('/statement/'.length));
+    return { step: 'statement', statementToken: token, deepLinked: true };
+  }
+  return { step: 'language', statementToken: null, deepLinked: false };
+}
+
 export default function App() {
   const initialScenario = SAMPLE_SCENARIOS[0];
+  const initialRoute = useMemo(
+    () =>
+      typeof window !== 'undefined'
+        ? parseRouteFromPath(window.location.pathname)
+        : { step: 'language' as StepId, statementToken: null, deepLinked: false },
+    []
+  );
 
-  const [hasEnteredApp, setHasEnteredApp] = useState(false);
-  const [currentStep, setCurrentStep] = useState<StepId>('language');
+  const [hasEnteredApp, setHasEnteredApp] = useState(initialRoute.deepLinked);
+  const [currentStep, setCurrentStep] = useState<StepId>(initialRoute.step);
+  const [statementToken, setStatementToken] = useState<string | null>(
+    initialRoute.statementToken
+  );
+  const [roomId] = useState<string>(() => getOrCreateRoomId());
+  const [roomEvents, setRoomEvents] = useState<RoomEvent[]>([]);
+  const [activeFinanceTab, setActiveFinanceTab] =
+    useState<FinanceTabId>('dashboard');
+  const [paydayRecords, setPaydayRecords] = useState<PaydayPaymentRecord[]>([]);
+  const [startingBankBalance, setStartingBankBalance] = useState<number>(1200);
+  const [contractorClaimedRate, setContractorClaimedRate] = useState<
+    number | null
+  >(null);
+  const [requiredCertDays, setRequiredCertDays] = useState<string>('');
+  const [coverChecked, setCoverChecked] = useState<boolean>(false);
+  const [lenderLinks, setLenderLinks] = useState<LenderShareLinkRecord[]>([]);
+  const [paydayDemoActive, setPaydayDemoActive] = useState<boolean>(false);
+
   const [agreementId, setAgreementId] = useState<string>(() => makeAgreementId());
   const [workerName, setWorkerName] = useState(initialScenario.workerName);
   const [employerName, setEmployerName] = useState(initialScenario.employerName);
@@ -129,8 +198,8 @@ export default function App() {
   const [savedAgreements, setSavedAgreements] = useState<StoredAgreementRecord[]>([]);
   const [dbHydrated, setDbHydrated] = useState(false);
   const [autoVoice, setAutoVoice] = useState(true);
-  const [showTour, setShowTour] = useState(true);
-  const [showLiveVoice, setShowLiveVoice] = useState(true);
+  const [showTour, setShowTour] = useState(false);
+  const [showLiveVoice, setShowLiveVoice] = useState(false);
   const [liveVoiceActive, setLiveVoiceActive] = useState(false);
   const [liveDealStarted, setLiveDealStarted] = useState(false);
 
@@ -163,16 +232,75 @@ export default function App() {
   const isConfirmed =
     readBack.workerConfirmed === true && readBack.employerConfirmed === true;
 
+  const emitRoomEvent = useCallback(
+    async (type: RoomEventType, targetId?: string) => {
+      const updated = await recordRoomEvent(
+        roomId,
+        type,
+        targetId || agreementId
+      );
+      if (updated.length > 0) {
+        setRoomEvents(updated);
+      }
+    },
+    [roomId, agreementId]
+  );
+
+  const refreshRoomState = useCallback(async () => {
+    const [evs, links] = await Promise.all([
+      fetchRoomEvents(roomId),
+      fetchRoomLenderLinks(roomId),
+    ]);
+    setRoomEvents(evs);
+    setLenderLinks(links);
+  }, [roomId]);
+
+  useEffect(() => {
+    refreshRoomState();
+  }, [refreshRoomState]);
+
+  useEffect(() => {
+    const onPopState = () => {
+      const parsed = parseRouteFromPath(window.location.pathname);
+      setCurrentStep(parsed.step);
+      setStatementToken(parsed.statementToken);
+      if (parsed.deepLinked) setHasEnteredApp(true);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const syncUrlForStep = (step: StepId, tokenOverride?: string | null) => {
+    if (typeof window === 'undefined') return;
+    let targetPath = '/';
+    if (step === 'lab') targetPath = '/lab';
+    else if (step === 'impact') targetPath = '/impact';
+    else if (step === 'dispute') targetPath = '/dispute';
+    else if (step === 'statement' && (tokenOverride || statementToken)) {
+      targetPath = `/statement/${encodeURIComponent(
+        tokenOverride || statementToken || ''
+      )}`;
+    }
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState({}, '', targetPath);
+    }
+  };
+
   const navigateTo = (
     step: StepId,
     nextTerms?: AgreementTerms,
-    suppressAutoGuide?: boolean
+    suppressAutoGuide?: boolean,
+    tokenOverride?: string | null
   ) => {
     stopSpeaking();
     if (step !== 'language') {
       setShowTour(false);
     }
+    if (tokenOverride !== undefined) {
+      setStatementToken(tokenOverride);
+    }
     setCurrentStep(step);
+    syncUrlForStep(step, tokenOverride);
     window.scrollTo({ top: 0, behavior: 'smooth' });
 
     if (autoVoice && !suppressAutoGuide && !liveVoiceActive) {
@@ -230,7 +358,7 @@ export default function App() {
     }
     setHasEnteredApp(true);
     setCurrentStep(targetStep);
-    setShowTour(targetStep === 'language');
+    setShowTour(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
     if (autoVoice && !liveVoiceActive) {
       const guide = STEP_VOICE_GUIDES[chosenLang][targetStep];
@@ -363,20 +491,100 @@ export default function App() {
 
   const handleConfirmLedgerEntry = async (entryId: string, role: PartyRole) => {
     const nowIso = new Date().toISOString();
+    let becameBothConfirmed = false;
     const updated = ledger.map((item) => {
       if (item.id !== entryId) return item;
+      const nextWorker = role === 'worker' ? true : item.workerConfirmed;
+      const nextEmployer = role === 'employer' ? true : item.employerConfirmed;
+      if (
+        nextWorker &&
+        nextEmployer &&
+        !(item.workerConfirmed && item.employerConfirmed)
+      ) {
+        becameBothConfirmed = true;
+      }
       return {
         ...item,
-        workerConfirmed: role === 'worker' ? true : item.workerConfirmed,
+        workerConfirmed: nextWorker,
         workerConfirmedAt:
           role === 'worker' ? nowIso : item.workerConfirmedAt,
-        employerConfirmed: role === 'employer' ? true : item.employerConfirmed,
+        employerConfirmed: nextEmployer,
         employerConfirmedAt:
           role === 'employer' ? nowIso : item.employerConfirmedAt,
         disputed: false,
       };
     });
     await applyLedgerUpdate(updated);
+    if (becameBothConfirmed) {
+      emitRoomEvent('confirmed_by_both', agreementId);
+    }
+  };
+
+  const handleRecordPaydayPayment = async (params: {
+    amountDue: number;
+    amountPaid: number;
+    mode: PaydayMode;
+    referenceNumber: string;
+  }) => {
+    const nowIso = new Date().toISOString();
+    const record: PaydayPaymentRecord = {
+      id: `pday-${Date.now()}`,
+      agreementId,
+      amountDue: params.amountDue,
+      amountPaid: params.amountPaid,
+      mode: params.mode,
+      referenceNumber: params.referenceNumber,
+      referenceLabel: 'recorded, not verified',
+      workerConfirmed: false,
+      employerConfirmed: true,
+      employerConfirmedAt: nowIso,
+      difference: params.amountPaid - params.amountDue,
+      createdAt: nowIso,
+    };
+    setPaydayRecords((prev) => [record, ...prev]);
+
+    const category: LedgerEntryCategory =
+      params.mode === 'cash' ? 'cash_payment' : 'upi_payment';
+    await handleAddLedgerEntry({
+      category,
+      amount: params.amountPaid,
+      txReference: params.referenceNumber,
+      note:
+        params.mode === 'cash'
+          ? 'Payday cash payment (recorded, not verified)'
+          : `Payday ${params.mode.toUpperCase()} payment (recorded, not verified)`,
+      enteredBy: 'employer',
+    });
+  };
+
+  const handleConfirmPaydayRecord = (recordId: string, role: PartyRole) => {
+    const nowIso = new Date().toISOString();
+    let becameBothConfirmed = false;
+    setPaydayRecords((prev) =>
+      prev.map((rec) => {
+        if (rec.id !== recordId) return rec;
+        const nextWorker = role === 'worker' ? true : rec.workerConfirmed;
+        const nextEmployer = role === 'employer' ? true : rec.employerConfirmed;
+        if (
+          nextWorker &&
+          nextEmployer &&
+          !(rec.workerConfirmed && rec.employerConfirmed)
+        ) {
+          becameBothConfirmed = true;
+        }
+        return {
+          ...rec,
+          workerConfirmed: nextWorker,
+          workerConfirmedAt: role === 'worker' ? nowIso : rec.workerConfirmedAt,
+          employerConfirmed: nextEmployer,
+          employerConfirmedAt:
+            role === 'employer' ? nowIso : rec.employerConfirmedAt,
+        };
+      })
+    );
+    if (becameBothConfirmed) {
+      emitRoomEvent('confirmed_by_both', agreementId);
+    }
   };
 
   const handleDisputeLedgerEntry = async (
@@ -550,12 +758,172 @@ export default function App() {
     setSealed(null);
     setCheckIns([...scenario.initialCheckIns]);
     setConsentLogs([]);
+    setPaydayRecords([]);
+    setPaydayDemoActive(false);
+    setContractorClaimedRate(null);
     recomputeLedgerChain(
       scenario.initialLedger.map((l) => ({ ...l, agreementId: nextId })),
       `ZUBAAN-DRAFT-${nextId}`
     ).then(setLedger);
     setCaseNotes(scenario.sampleDealNote);
+    emitRoomEvent('agreement_created', nextId);
     navigateTo(goToStep, scenario.defaultTerms, suppressAutoGuide);
+  };
+
+  const handleLoadExtendedPaydayDemo = async () => {
+    stopSpeaking();
+    const demoId = 'ZBN-2026-8806';
+    const demoTerms: AgreementTerms = {
+      workType: 'Construction Masonry',
+      place: 'OMR Sholinganallur, Chennai',
+      dailyRate: 800,
+      days: 6,
+      advance: 1000,
+      payday: 'Saturday',
+      timings: '8:30 AM – 5:30 PM',
+      totalExpectedPay: 4800,
+    };
+    const demoCheckIns: CheckInEntry[] = [
+      ...Array.from({ length: 6 }, (_, idx) => ({
+        id: `demo-day-${idx + 1}`,
+        type: 'work' as const,
+        dateLabel: `Day ${idx + 1}`,
+        prompt: `Did Karthik work on Day ${idx + 1}?`,
+        confirmed: true,
+      })),
+      {
+        id: 'demo-adv-1000',
+        type: 'payment' as const,
+        dateLabel: 'Advance',
+        prompt: 'Was ₹1,000 advance paid?',
+        confirmed: true,
+        amount: 1000,
+      },
+    ];
+    const demoRawLedger: Omit<LedgerEntry, 'prevHash' | 'entryHash'>[] = [
+      {
+        id: 'demo-ldg-wage',
+        agreementId: demoId,
+        monthKey: '2026-12',
+        dateLabel: '01–06 Dec 2026',
+        createdAt: new Date().toISOString(),
+        category: 'wage_earned',
+        paymentMode: 'wage',
+        amount: 4800,
+        daysWorked: 6,
+        dailyRate: 800,
+        txReference: 'ZBN-WAGE-6D-800',
+        note: '6 working days verified × ₹800/day',
+        enteredBy: 'worker',
+        workerConfirmed: true,
+        employerConfirmed: true,
+      },
+      {
+        id: 'demo-ldg-adv',
+        agreementId: demoId,
+        monthKey: '2026-12',
+        dateLabel: '01 Dec 2026',
+        createdAt: new Date().toISOString(),
+        category: 'advance',
+        paymentMode: 'advance',
+        amount: 1000,
+        txReference: 'ZBN-ADV-8806-01',
+        note: 'Advance ₹1,000 confirmed',
+        enteredBy: 'employer',
+        workerConfirmed: true,
+        employerConfirmed: true,
+      },
+    ];
+
+    setAgreementId(demoId);
+    setWorkerName('Karthik');
+    setEmployerName('Murugan');
+    setTerms(demoTerms);
+    setReadBack({
+      workerConfirmed: true,
+      employerConfirmed: true,
+      voidReason: null,
+    });
+    setSealed(null);
+    setCheckIns(demoCheckIns);
+    setPaydayRecords([]);
+    setStartingBankBalance(1200);
+    setContractorClaimedRate(600);
+    setRequiredCertDays('90');
+    setPaydayDemoActive(true);
+    setCaseNotes(
+      'Extended Demo: Contractor claimed ₹600/day (₹2,600 due), while record shows ₹800/day × 6 days − ₹1,000 advance = ₹3,800 due.'
+    );
+    const chained = await recomputeLedgerChain(
+      demoRawLedger,
+      `ZUBAAN-DRAFT-${demoId}`
+    );
+    setLedger(chained);
+    setActiveFinanceTab('payday');
+    await emitRoomEvent('agreement_created', demoId);
+    await emitRoomEvent('confirmed_by_both', demoId);
+    await emitRoomEvent('drift_caught', demoId);
+    navigateTo('finance', demoTerms, true);
+  };
+
+  const handleRunPaydayDemoWalkthrough = async () => {
+    const nowIso = new Date().toISOString();
+    const demoPaydayRecord: PaydayPaymentRecord = {
+      id: `pday-demo-${Date.now()}`,
+      agreementId,
+      amountDue: 3800,
+      amountPaid: 3800,
+      mode: 'upi',
+      referenceNumber: 'UPI-3800-OMR',
+      referenceLabel: 'recorded, not verified',
+      workerConfirmed: true,
+      workerConfirmedAt: nowIso,
+      employerConfirmed: true,
+      employerConfirmedAt: nowIso,
+      difference: 0,
+      createdAt: nowIso,
+    };
+    setPaydayRecords([demoPaydayRecord]);
+    setRequiredCertDays('90');
+
+    const upiEntry: Omit<LedgerEntry, 'prevHash' | 'entryHash'> = {
+      id: `demo-upi-3800-${Date.now()}`,
+      agreementId,
+      monthKey: '2026-12',
+      dateLabel: 'Today',
+      createdAt: nowIso,
+      category: 'upi_payment',
+      paymentMode: 'upi',
+      amount: 3800,
+      txReference: 'UPI-3800-OMR',
+      note: 'Final ₹3,800 UPI settlement (recorded, not verified)',
+      enteredBy: 'employer',
+      workerConfirmed: true,
+      workerConfirmedAt: nowIso,
+      employerConfirmed: true,
+      employerConfirmedAt: nowIso,
+    };
+    await applyLedgerUpdate([...ledger, upiEntry], agreementId);
+
+    const updatedSummary = computeFinancialSummary(terms, checkIns, [
+      ...ledger,
+      { ...upiEntry, prevHash: '0', entryHash: '0' },
+    ]);
+    const blob = buildProofOfEarningsPdfBlob({
+      agreementId,
+      workerName,
+      employerName,
+      terms,
+      summary: updatedSummary,
+      ledger,
+      sealed,
+      historyRecords: HISTORICAL_WORKER_RECORDS,
+      activeConsent: null,
+    });
+    triggerPdfDownload(blob, `Zubaan-Earnings-Proof-${agreementId}.pdf`);
+
+    await emitRoomEvent('statement_generated', agreementId);
+    await emitRoomEvent('certificate_generated', agreementId);
   };
 
   const resetFreshDeal = () => {
@@ -586,6 +954,9 @@ export default function App() {
     setCheckIns([]);
     setLedger([]);
     setConsentLogs([]);
+    setPaydayRecords([]);
+    setContractorClaimedRate(null);
+    setPaydayDemoActive(false);
     setCaseNotes('');
     navigateTo('language');
   };
@@ -595,6 +966,7 @@ export default function App() {
     const parsed = extractTermsFromTranscript(combined);
     setTerms(parsed);
     setLiveDealStarted(true);
+    emitRoomEvent('agreement_created', agreementId);
     navigateTo('terms', parsed);
   };
 
@@ -616,6 +988,9 @@ export default function App() {
     }
 
     setTerms(base);
+    if (shouldStartFresh) {
+      emitRoomEvent('agreement_created', agreementId);
+    }
     setLiveDealStarted(true);
     setSealed(null);
     setReadBack({
@@ -649,7 +1024,10 @@ export default function App() {
   const showSidebar =
     currentStep !== 'keypad' &&
     currentStep !== 'helper' &&
-    currentStep !== 'finance';
+    currentStep !== 'finance' &&
+    currentStep !== 'lab' &&
+    currentStep !== 'impact' &&
+    currentStep !== 'statement';
 
   const sidebarSpeech =
     workerLang === 'ta'
@@ -703,7 +1081,7 @@ export default function App() {
           onToggleLiveVoice={() => setShowLiveVoice((prev) => !prev)}
         />
 
-        <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-6 sm:py-8 space-y-6">
+        <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
           {showLiveVoice && (
             <GeminiLivePanel
               selectedLang={workerLang}
@@ -730,36 +1108,7 @@ export default function App() {
             }
           >
             {/* Main Step Canvas */}
-            <div className={showSidebar ? 'lg:col-span-8 space-y-5' : 'space-y-5'}>
-              {currentStep === 'language' && (
-                <div className="rounded-2xl border border-stone-200 bg-white px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex-1 min-w-[220px]">
-                    <div className="text-xs font-extrabold text-amber-800">
-                      {copy.positioningTagline}
-                    </div>
-                    <div className="text-xs text-stone-600">
-                      {copy.positioningSubtitle}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <SpeakButton
-                      text={`${copy.positioningTagline}. ${copy.positioningSubtitle}`}
-                      lang={workerLang}
-                      variant="pill"
-                      ariaLabel="Read platform summary aloud"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => navigateTo('finance')}
-                      className="min-h-[44px] px-4 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-extrabold flex items-center gap-2 shrink-0"
-                    >
-                      <Wallet className="w-4 h-4" />
-                      <span>{copy.openWageLedger}</span>
-                    </button>
-                  </div>
-                </div>
-              )}
-
+            <div className={showSidebar ? 'lg:col-span-8 space-y-6' : 'space-y-6'}>
               {showTour && (
                 <VoiceNavigator
                   selectedLang={workerLang}
@@ -771,9 +1120,17 @@ export default function App() {
 
               {currentStep !== 'helper' &&
                 currentStep !== 'keypad' &&
-                currentStep !== 'finance' && (
-                <div className="flex items-start justify-between gap-3">
+                currentStep !== 'finance' &&
+                currentStep !== 'lab' &&
+                currentStep !== 'impact' &&
+                currentStep !== 'statement' && (
+                <div className="flex items-start justify-between gap-4">
                   <div className="space-y-1">
+                    {currentStep === 'language' && (
+                      <div className="text-xs font-bold text-amber-800">
+                        {copy.positioningTagline}
+                      </div>
+                    )}
                     <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-stone-900">
                       {stepHeading[currentStep].title}
                     </h1>
@@ -815,6 +1172,12 @@ export default function App() {
                   setEmployerName(e);
                 }}
                 onLoadScenario={(sc) => loadScenario(sc, 'deal')}
+                onLoadExtendedPaydayDemo={handleLoadExtendedPaydayDemo}
+                onOpenFinanceTab={(tab) => {
+                  setActiveFinanceTab(tab);
+                  navigateTo('finance');
+                }}
+                onNavigateStep={(step) => navigateTo(step)}
                 onLoadSaved={(rec) => applySavedRecord(rec)}
                 onDeleteSaved={handleDeleteSaved}
                 onNext={() => navigateTo('deal')}
@@ -852,9 +1215,21 @@ export default function App() {
                 employerLang={employerLang}
                 terms={terms}
                 readBack={readBack}
-                onUpdateReadBack={setReadBack}
+                onUpdateReadBack={(next) => {
+                  const wasBoth =
+                    readBack.workerConfirmed === true &&
+                    readBack.employerConfirmed === true;
+                  const nowBoth =
+                    next.workerConfirmed === true &&
+                    next.employerConfirmed === true;
+                  if (!wasBoth && nowBoth) {
+                    emitRoomEvent('confirmed_by_both', agreementId);
+                  }
+                  setReadBack(next);
+                }}
                 onBackToTerms={() => navigateTo('terms')}
                 onNext={() => navigateTo('verify')}
+                onDriftCaught={() => emitRoomEvent('drift_caught', agreementId)}
               />
             )}
 
@@ -915,11 +1290,22 @@ export default function App() {
                 settledTotal={financeSummary.totalSettled}
                 onGoToHelper={() => navigateTo('helper')}
                 onOpenFinance={() => navigateTo('finance')}
+                onDisputeOpened={() => emitRoomEvent('dispute_opened', agreementId)}
+                onResolvedByReplay={() =>
+                  emitRoomEvent('dispute_resolved_by_replay', agreementId)
+                }
+                onEscalateToHelper={() =>
+                  emitRoomEvent('dispute_escalated', agreementId)
+                }
               />
             )}
 
             {currentStep === 'finance' && (
               <FinanceHub
+                roomId={roomId}
+                roomEvents={roomEvents}
+                activeTab={activeFinanceTab}
+                onChangeActiveTab={setActiveFinanceTab}
                 agreementId={agreementId}
                 workerName={workerName}
                 employerName={employerName}
@@ -931,11 +1317,34 @@ export default function App() {
                 isConfirmed={isConfirmed}
                 savedAgreements={savedAgreements}
                 consentLogs={consentLogs}
+                paydayRecords={paydayRecords}
+                startingBankBalance={startingBankBalance}
+                onChangeStartingBankBalance={setStartingBankBalance}
+                contractorClaimedRate={contractorClaimedRate}
+                onChangeContractorClaimedRate={setContractorClaimedRate}
+                requiredCertDays={requiredCertDays}
+                onChangeRequiredCertDays={setRequiredCertDays}
+                coverChecked={coverChecked}
+                onMarkCoverChecked={() => setCoverChecked(true)}
+                lenderLinks={lenderLinks}
+                onLenderLinkCreated={(link) => {
+                  setLenderLinks((prev) => [link, ...prev]);
+                  refreshRoomState();
+                }}
+                onRefreshLenderLinks={refreshRoomState}
+                onOpenStatementToken={(tok) =>
+                  navigateTo('statement', undefined, true, tok)
+                }
+                paydayDemoActive={paydayDemoActive}
+                onLoadExtendedPaydayDemo={handleLoadExtendedPaydayDemo}
+                onRunPaydayDemoWalkthrough={handleRunPaydayDemoWalkthrough}
                 onAddLedgerEntry={handleAddLedgerEntry}
                 onConfirmLedgerEntry={handleConfirmLedgerEntry}
                 onDisputeLedgerEntry={handleDisputeLedgerEntry}
                 onSimulateConflict={handleSimulateConflict}
                 onResolveDisputedEntry={handleResolveDisputedEntry}
+                onRecordPaydayPayment={handleRecordPaydayPayment}
+                onConfirmPaydayRecord={handleConfirmPaydayRecord}
                 onGrantConsent={(rec) =>
                   setConsentLogs((prev) => [rec, ...prev])
                 }
@@ -949,6 +1358,13 @@ export default function App() {
                 }
                 onOpenIvrSimulation={() => navigateTo('keypad')}
                 onOpenHelperDesk={() => navigateTo('helper')}
+                onJumpToDeal={() => navigateTo('deal')}
+                onStatementGenerated={() =>
+                  emitRoomEvent('statement_generated', agreementId)
+                }
+                onCertificateGenerated={() =>
+                  emitRoomEvent('certificate_generated', agreementId)
+                }
               />
             )}
 
@@ -980,6 +1396,30 @@ export default function App() {
                 onConfirmPendingEntry={(entryId) =>
                   handleConfirmLedgerEntry(entryId, 'worker')
                 }
+              />
+            )}
+
+            {currentStep === 'lab' && (
+              <DriftLabPage
+                workerLang={workerLang}
+                onDriftCaught={() => emitRoomEvent('drift_caught', agreementId)}
+              />
+            )}
+
+            {currentStep === 'impact' && (
+              <ImpactPage
+                roomId={roomId}
+                roomEvents={roomEvents}
+                workerLang={workerLang}
+                onRefreshEvents={refreshRoomState}
+              />
+            )}
+
+            {currentStep === 'statement' && statementToken && (
+              <StatementViewerPage
+                token={statementToken}
+                workerLang={workerLang}
+                onBackToApp={() => navigateTo('finance', undefined, true, null)}
               />
             )}
 
@@ -1019,8 +1459,8 @@ export default function App() {
 
             {/* Desktop Witness Summary Sidebar */}
             {showSidebar && (
-              <aside className="hidden lg:block lg:col-span-4 sticky top-28 space-y-4">
-                <div className="rounded-3xl border border-stone-200 bg-white p-5 space-y-4">
+              <aside className="hidden lg:block lg:col-span-4 sticky top-24 space-y-4">
+                <div className="rounded-2xl border border-stone-200/90 bg-white p-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)] space-y-4">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono-tabular text-xs font-bold text-stone-500">
                       {agreementId}
@@ -1090,48 +1530,41 @@ export default function App() {
                     </div>
                   </div>
 
-                  <div className="border-t border-stone-100 pt-3 space-y-2">
-                    <div className="text-xs font-bold text-stone-500">
-                      {copy.demoScenariosHeading}
+                  {currentStep !== 'language' && (
+                    <div className="border-t border-stone-100 pt-3 space-y-2">
+                      <div className="text-xs font-bold text-stone-500">
+                        {copy.demoScenariosHeading}
+                      </div>
+                      {SAMPLE_SCENARIOS.map((sc) => (
+                        <button
+                          key={sc.id}
+                          type="button"
+                          onClick={() => loadScenario(sc, 'deal')}
+                          className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-stone-200 hover:border-amber-500 bg-[#FAF8F4] text-left transition-colors"
+                        >
+                          <div className="text-xs font-extrabold text-stone-900 truncate">
+                            {sc.title}
+                          </div>
+                          <div className="text-[11px] text-stone-600 truncate">
+                            {sc.subtitle}
+                          </div>
+                        </button>
+                      ))}
                     </div>
-                    {SAMPLE_SCENARIOS.map((sc) => (
-                      <button
-                        key={sc.id}
-                        type="button"
-                        onClick={() => loadScenario(sc, 'deal')}
-                        className="w-full min-h-[48px] px-3.5 py-2 rounded-xl border border-stone-200 hover:border-amber-500 bg-[#FAF8F4] text-left transition-colors"
-                      >
-                        <div className="text-xs font-extrabold text-stone-900">
-                          {sc.title}
-                        </div>
-                        <div className="text-[11px] text-stone-600">
-                          {sc.subtitle}
-                        </div>
-                      </button>
-                    ))}
+                  )}
 
-                    <button
-                      type="button"
-                      onClick={resetFreshDeal}
-                      className="w-full min-h-[48px] px-3.5 rounded-xl border border-stone-200 hover:bg-stone-100 text-xs font-bold text-stone-700 flex items-center justify-center gap-2"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" />
-                      <span>{copy.freshDeal}</span>
-                    </button>
-                  </div>
-
-                  {savedAgreements.length > 0 && (
+                  {currentStep !== 'language' && savedAgreements.length > 0 && (
                     <div className="border-t border-stone-100 pt-3 space-y-2">
                       <div className="text-xs font-bold text-emerald-800">
                         {copy.savedOnDevice}
                       </div>
-                      <div className="space-y-1.5 max-h-[160px] overflow-y-auto">
+                      <div className="space-y-1.5 max-h-[140px] overflow-y-auto">
                         {savedAgreements.map((rec) => (
                           <button
                             key={rec.agreementId}
                             type="button"
                             onClick={() => applySavedRecord(rec)}
-                            className={`w-full min-h-[44px] px-3 py-2 rounded-xl border text-left transition-colors ${
+                            className={`w-full min-h-[42px] px-3 py-2 rounded-xl border text-left transition-colors ${
                               rec.agreementId === agreementId
                                 ? 'border-emerald-600 bg-emerald-50'
                                 : 'border-stone-200 hover:border-stone-300 bg-white'
@@ -1153,7 +1586,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => navigateTo('finance')}
-                      className="w-full min-h-[48px] px-3.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-extrabold flex items-center justify-between gap-2"
+                      className="w-full min-h-[46px] px-3.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-extrabold flex items-center justify-between gap-2"
                     >
                       <span className="flex items-center gap-2">
                         <Wallet className="w-4 h-4 text-amber-400" />
@@ -1168,24 +1601,24 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => navigateTo('helper')}
-                        className="min-h-[48px] rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-900 text-xs font-bold flex items-center justify-center gap-1.5"
+                        className="min-h-[42px] rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-900 text-xs font-bold flex items-center justify-center gap-1.5"
                       >
-                        <Scale className="w-4 h-4" />
+                        <Scale className="w-3.5 h-3.5" />
                         <span>{copy.helperView}</span>
                       </button>
                       <button
                         type="button"
-                        onClick={() => navigateTo('keypad')}
-                        className="min-h-[48px] rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-900 text-xs font-bold flex items-center justify-center gap-1.5"
+                        onClick={resetFreshDeal}
+                        className="min-h-[42px] rounded-xl border border-stone-200 hover:bg-stone-100 text-stone-700 text-xs font-bold flex items-center justify-center gap-1.5"
                       >
-                        <Phone className="w-4 h-4" />
-                        <span>{copy.ivrKeypadNav}</span>
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>{copy.freshDeal}</span>
                       </button>
                     </div>
                   </div>
 
                   <p className="text-[11px] text-stone-500 leading-relaxed border-t border-stone-100 pt-3">
-                    {copy.positioningTagline}. Voice matching, document matching, and toll-free IVR are simulated locally in this browser app.
+                    {copy.positioningTagline}. Simulated locally in browser.
                   </p>
                 </div>
               </aside>

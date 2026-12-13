@@ -8,6 +8,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { UI_COPY } from '../../data/i18n';
+import { LANGUAGES } from '../../data/samples';
 import {
   AgreementTerms,
   FinancialSummary,
@@ -275,7 +276,8 @@ export function FinancialDashboardTab({
             <span>
               Pending mutual confirmation:{' '}
               {formatRupees(summary.pendingTotalConfirmation)} (excluded from
-              confirmed balance until both Worker and Contractor tap Haan).
+              confirmed balance until both Worker and Contractor tap{' '}
+              {LANGUAGES[workerLang].haanWord}).
             </span>
             <button
               type="button"

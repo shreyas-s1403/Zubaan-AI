@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { UI_COPY } from '../data/i18n';
+import { LANGUAGES } from '../data/samples';
 import { AgreementTerms, CheckInEntry, LanguageCode } from '../types';
 import { speakText } from '../utils/speech';
 import { AnimatedCheckmark } from './AnimatedCheckmark';
@@ -34,7 +35,15 @@ export function CheckInStep({
   settledTotal,
   onOpenFinance,
 }: CheckInStepProps) {
-  const copy = UI_COPY[workerLang] || UI_COPY.en;
+  const copy = UI_COPY[workerLang] || UI_COPY.ta;
+  const yesWord = LANGUAGES[workerLang].haanWord;
+  const noWord = LANGUAGES[workerLang].nahiWord;
+  const yesNative = LANGUAGES[workerLang].haanNativeWord;
+  const noNative = LANGUAGES[workerLang].nahiNativeWord;
+  const yesDisplay =
+    yesNative !== yesWord ? `${yesWord} (${yesNative})` : yesWord;
+  const noDisplay =
+    noNative !== noWord ? `${noWord} (${noNative})` : noWord;
   const confirmedDays = checkIns.filter(
     (c) => c.type === 'work' && c.confirmed
   ).length;
@@ -156,7 +165,7 @@ export function CheckInStep({
             className="min-h-[60px] rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-base flex items-center justify-center gap-2"
           >
             <Check className="w-6 h-6 stroke-[3]" />
-            <span>Haan</span>
+            <span>{yesDisplay}</span>
           </button>
           <button
             type="button"
@@ -164,7 +173,7 @@ export function CheckInStep({
             className="min-h-[60px] rounded-2xl bg-red-700 hover:bg-red-800 text-white font-extrabold text-base flex items-center justify-center gap-2"
           >
             <X className="w-6 h-6 stroke-[3]" />
-            <span>Nahi</span>
+            <span>{noDisplay}</span>
           </button>
         </div>
       </section>
@@ -202,7 +211,7 @@ export function CheckInStep({
             className="min-h-[60px] rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-base flex items-center justify-center gap-2"
           >
             <Check className="w-6 h-6 stroke-[3]" />
-            <span>Haan</span>
+            <span>{yesDisplay}</span>
           </button>
           <button
             type="button"
@@ -210,7 +219,7 @@ export function CheckInStep({
             className="min-h-[60px] rounded-2xl bg-red-700 hover:bg-red-800 text-white font-extrabold text-base flex items-center justify-center gap-2"
           >
             <X className="w-6 h-6 stroke-[3]" />
-            <span>Nahi</span>
+            <span>{noDisplay}</span>
           </button>
         </div>
       </section>
@@ -226,7 +235,7 @@ export function CheckInStep({
               text={checkIns
                 .map(
                   (c) =>
-                    `${c.dateLabel}: ${c.confirmed ? 'Haan' : 'Nahi'}${
+                    `${c.dateLabel}: ${c.confirmed ? yesNative : noNative}${
                       c.amount ? `, ${c.amount} rupees` : ''
                     }`
                 )
@@ -279,16 +288,16 @@ export function CheckInStep({
                     >
                       {item.confirmed
                         ? item.amount
-                          ? `Haan · ₹${item.amount.toLocaleString('en-IN')}`
-                          : 'Haan'
-                        : 'Nahi'}
+                          ? `${yesWord} · ₹${item.amount.toLocaleString('en-IN')}`
+                          : yesWord
+                        : noWord}
                     </div>
                     <SpeakButton
                       text={
                         workerLang === 'ta'
-                          ? `${item.dateLabel}: ${item.confirmed ? 'ஆமாம்' : 'இல்லை'}${item.amount ? `, ${item.amount} ரூபாய்` : ''}`
+                          ? `${item.dateLabel}: ${item.confirmed ? 'சரி' : 'தவறு'}${item.amount ? `, ${item.amount} ரூபாய்` : ''}`
                           : `${item.dateLabel}. ${item.prompt} Answer: ${
-                              item.confirmed ? 'Haan' : 'Nahi'
+                              item.confirmed ? yesNative : noNative
                             }${item.amount ? `, ${item.amount} rupees` : ''}`
                       }
                       lang={workerLang}

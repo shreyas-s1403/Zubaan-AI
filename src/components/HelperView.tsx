@@ -237,8 +237,8 @@ export function HelperView({
                   {c.confirmed
                     ? c.amount
                       ? `₹${c.amount.toLocaleString('en-IN')}`
-                      : 'Haan'
-                    : 'Nahi'}
+                      : LANGUAGES[workerLang].haanWord
+                    : LANGUAGES[workerLang].nahiWord}
                 </span>
               </div>
             ))}

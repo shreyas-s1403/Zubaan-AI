@@ -29,9 +29,9 @@ export function PreLaunchLanguageGate({
   const fullWelcomeSpeech = `${copy.preLaunch.heading}. ${copy.preLaunch.subheading}`;
 
   return (
-    <div className="min-h-screen bg-[#FAF8F4] text-[#1A1D21] flex flex-col justify-between px-4 py-6 sm:px-8 sm:py-10">
+    <div className="min-h-screen bg-[#FAF8F4] text-[#1A1D21] flex flex-col justify-between px-4 py-6 sm:px-8 lg:px-12 sm:py-10">
       {/* Minimal Top Brand Strip */}
-      <div className="max-w-4xl w-full mx-auto flex items-center justify-between gap-4">
+      <div className="max-w-5xl w-full mx-auto flex items-center justify-between gap-4">
         <div className="flex items-center gap-2.5 text-stone-900">
           <Globe className="w-5 h-5 text-amber-700 shrink-0" aria-hidden="true" />
           <span className="text-lg sm:text-xl font-extrabold tracking-tight">
@@ -53,7 +53,7 @@ export function PreLaunchLanguageGate({
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.22 }}
-        className="max-w-4xl w-full mx-auto my-8 space-y-8"
+        className="max-w-5xl w-full mx-auto my-8 space-y-8"
       >
         <div className="space-y-2.5 max-w-2xl">
           <p className="text-xs font-semibold text-stone-500">
@@ -70,17 +70,17 @@ export function PreLaunchLanguageGate({
         <div
           role="radiogroup"
           aria-label="Choose application language"
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5"
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"
         >
           {LANGUAGE_LIST.map((lang) => {
             const isSelected = selectedLang === lang.code;
             return (
               <div
                 key={lang.code}
-                className={`rounded-2xl border transition-colors flex items-stretch justify-between gap-2 p-4 ${
+                className={`rounded-2xl border transition-all flex items-stretch justify-between gap-2 p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] ${
                   isSelected
-                    ? 'border-stone-900 bg-white ring-2 ring-amber-500/30'
-                    : 'border-stone-200 bg-white hover:border-stone-400'
+                    ? 'border-stone-900 bg-white ring-2 ring-amber-500/25 shadow-sm'
+                    : 'border-stone-200/90 bg-white hover:border-stone-400'
                 }`}
               >
                 <button
@@ -97,9 +97,12 @@ export function PreLaunchLanguageGate({
                     {isSelected && <AnimatedCheckmark size={18} tone="emerald" />}
                   </div>
                   <div className="mt-1 text-xs font-semibold text-stone-500">
-                    {lang.name} · {lang.haanWord} / {lang.nahiWord}
+                    {lang.name} ·{' '}
+                    {lang.haanWord === lang.haanNativeWord
+                      ? `${lang.haanWord} / ${lang.nahiWord}`
+                      : `${lang.haanWord} (${lang.haanNativeWord}) / ${lang.nahiWord} (${lang.nahiNativeWord})`}
                   </div>
-                  <div className="mt-2 text-xs text-stone-700 leading-snug line-clamp-2">
+                  <div className="mt-2 text-xs text-stone-600 leading-relaxed line-clamp-2">
                     {lang.greeting}
                   </div>
                 </button>
@@ -124,7 +127,7 @@ export function PreLaunchLanguageGate({
               stopSpeaking();
               onEnterApp(selectedLang, 'language');
             }}
-            className="min-h-[56px] px-7 py-3 rounded-2xl bg-stone-900 hover:bg-stone-800 active:scale-[0.99] text-white font-extrabold text-base flex items-center justify-center gap-2.5 transition-all whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-600"
+            className="min-h-[52px] px-7 py-3 rounded-xl bg-stone-900 hover:bg-stone-800 active:scale-[0.99] text-white font-extrabold text-sm sm:text-base flex items-center justify-center gap-2.5 transition-all whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-600"
           >
             <span>{copy.preLaunch.enterApp}</span>
             <ArrowRight className="w-5 h-5" aria-hidden="true" />
@@ -136,7 +139,7 @@ export function PreLaunchLanguageGate({
               stopSpeaking();
               onEnterApp(selectedLang, 'finance');
             }}
-            className="min-h-[56px] px-6 py-3 rounded-2xl border border-stone-300 bg-white hover:border-amber-600 text-stone-900 font-bold text-sm flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-600"
+            className="min-h-[52px] px-6 py-3 rounded-xl border border-stone-300 bg-white hover:border-amber-600 text-stone-900 font-bold text-sm flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-600"
           >
             <Wallet className="w-4 h-4 text-amber-700" aria-hidden="true" />
             <span>{copy.preLaunch.enterLedger}</span>
@@ -145,7 +148,7 @@ export function PreLaunchLanguageGate({
       </motion.main>
 
       {/* Quiet Footer */}
-      <footer className="max-w-4xl w-full mx-auto pt-4 border-t border-stone-200 flex flex-wrap items-center justify-between gap-2 text-xs text-stone-500">
+      <footer className="max-w-5xl w-full mx-auto pt-4 border-t border-stone-200 flex flex-wrap items-center justify-between gap-2 text-xs text-stone-500">
         <span>{copy.preLaunch.footerNote}</span>
         <span>{copy.preLaunch.listenAllHint}</span>
       </footer>

@@ -12,6 +12,7 @@ import {
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { UI_COPY, localizePromptSpeech } from '../../data/i18n';
+import { LANGUAGES } from '../../data/samples';
 import {
   FinancialSummary,
   LanguageCode,
@@ -194,7 +195,7 @@ export function WageLedgerTab({
           : copy.finTech.ledgerRecordedMsg,
       subtitle: `${formatRupees(parsedAmount)} · ${autoRef} · ${
         entryType === 'cash_payment'
-          ? `Awaiting ${workerName} Haan`
+          ? `Awaiting ${workerName} ${LANGUAGES[workerLang].haanWord}`
           : 'Awaiting both-party approval'
       }`,
     });
@@ -466,7 +467,12 @@ export function WageLedgerTab({
                             className="min-h-[48px] px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 active:scale-[0.98] text-white font-extrabold text-xs flex items-center gap-1.5 transition-all"
                           >
                             <Check className="w-4 h-4" />
-                            <span>{workerName}: Haan (Confirm Received)</span>
+                            <span>
+                              {workerName}: {LANGUAGES[workerLang].haanWord}{' '}
+                              {workerLang === 'ta'
+                                ? `(${LANGUAGES.ta.haanNativeWord} · Confirm Received)`
+                                : '(Confirm Received)'}
+                            </span>
                           </button>
                         )}
                         {needsEmployer && (
@@ -491,7 +497,12 @@ export function WageLedgerTab({
                           className="min-h-[48px] px-4 rounded-xl border border-red-400 bg-red-50 hover:bg-red-100 text-red-900 font-extrabold text-xs flex items-center gap-1.5"
                         >
                           <X className="w-4 h-4" />
-                          <span>Nahi / Flag Mismatch</span>
+                          <span>
+                            {LANGUAGES[workerLang].nahiWord} /{' '}
+                            {workerLang === 'ta'
+                              ? `${LANGUAGES.ta.nahiNativeWord} · Flag Mismatch`
+                              : 'Flag Mismatch'}
+                          </span>
                         </button>
                       </div>
 

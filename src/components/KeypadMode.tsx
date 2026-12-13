@@ -28,7 +28,7 @@ interface KeypadModeProps {
   onConfirmPendingEntry?: (entryId: string) => void;
 }
 
-type IvrLang = 'ta' | 'en' | 'hi';
+type IvrLang = LanguageCode;
 type CallStage =
   | 'idle'
   | 'lang_menu'
@@ -73,14 +73,14 @@ const IVR_PROMPTS: Record<
         d.pendingEntry
           ? `${d.pendingEntry.amount} ரூபாய் நிலுவை கட்டண சம்மதம் காத்திருக்கிறது. `
           : ''
-      }சம்மதிக்க 1 அழுத்தவும். மறுக்க 2 அழுத்தவும். கணக்கு கேட்க 3 அழுத்தவும். மீண்டும் கேட்க 9 அழுத்தவும். மொழி மாற்ற 0 அழுத்தவும்.`,
+      }சரி என சம்மதிக்க 1 அழுத்தவும். தவறு என மறுக்க 2 அழுத்தவும். கணக்கு கேட்க 3 அழுத்தவும். மீண்டும் கேட்க 9 அழுத்தவும். மொழி மாற்ற 0 அழுத்தவும்.`,
     confirmedMsg: (d) =>
       d.pendingEntry
         ? `நன்றி ${d.workerName}. ${d.pendingEntry.amount} ரூபாய் கட்டணம் கீபேட் வழியாக உறுதி செய்யப்பட்டது.`
-        : `நன்றி ${d.workerName}. கீபேட் வழியாக ஆமாம் பதிவு செய்யப்பட்டது.`,
-    declinedMsg: 'இல்லை என பதிவு செய்யப்பட்டது. சரிபார்ப்புக்கு அனுப்பப்பட்டது.',
+        : `நன்றி ${d.workerName}. கீபேட் வழியாக சரி பதிவு செய்யப்பட்டது.`,
+    declinedMsg: 'தவறு என பதிவு செய்யப்பட்டது. சரிபார்ப்புக்கு அனுப்பப்பட்டது.',
     legendSpeech:
-      'சம்மதிக்க 1 அழுத்தவும். மறுக்க 2 அழுத்தவும். வருமானமும் மீதித் தொகையும் கேட்க 3 அழுத்தவும். மீண்டும் கேட்க 9 அழுத்தவும். மொழி மாற்ற 0 அழுத்தவும்.',
+      'சரி என சம்மதிக்க 1 அழுத்தவும். தவறு என மறுக்க 2 அழுத்தவும். வருமானமும் மீதித் தொகையும் கேட்க 3 அழுத்தவும். மீண்டும் கேட்க 9 அழுத்தவும். மொழி மாற்ற 0 அழுத்தவும்.',
   },
   en: {
     langLabel: 'English',
@@ -95,12 +95,12 @@ const IVR_PROMPTS: Record<
         d.pendingEntry
           ? `Pending payment ${d.pendingEntry.amount} rupees awaits confirmation.`
           : ''
-      } Press 1 for Haan to confirm. Press 2 for Nahi. Press 3 to hear earnings again. Press 9 to repeat. Press 0 for language menu.`,
+      } Press 1 for Yes to confirm. Press 2 for No. Press 3 to hear earnings again. Press 9 to repeat. Press 0 for language menu.`,
     confirmedMsg: (d) =>
       d.pendingEntry
         ? `Thank you ${d.workerName}. Pending ${d.pendingEntry.amount} rupees payment confirmed via keypad.`
-        : `Thank you ${d.workerName}. Haan recorded on phone keypad.`,
-    declinedMsg: 'Nahi recorded on keypad. Entry flagged for review.',
+        : `Thank you ${d.workerName}. Yes recorded on phone keypad.`,
+    declinedMsg: 'No recorded on keypad. Entry flagged for review.',
     legendSpeech:
       'Press 1 to confirm payment or agreement. Press 2 to flag discrepancy. Press 3 to hear earnings and balance summary. Press 9 to repeat menu. Press 0 for language menu.',
   },
@@ -126,6 +126,291 @@ const IVR_PROMPTS: Record<
     legendSpeech:
       'पुष्टि के लिए 1 दबाएं। गड़बड़ी बताने के लिए 2 दबाएं। कमाई और बाकी पैसा सुनने के लिए 3 दबाएं। दोहराने के लिए 9 और भाषा बदलने के लिए 0 दबाएं।',
   },
+  te: {
+    langLabel: 'తెలుగు (Telugu)',
+    welcome:
+      'జుబాన్ టోల్-ఫ్రీ IVR కు స్వాగతం. తమిళం కోసం 1, ఇంగ్లీష్ కోసం 2, హిందీ కోసం 3, తెలుగు కోసం 4 నొక్కండి.',
+    askDealCode:
+      'మీ 4 అంకెల డీల్ కోడ్ నమోదు చేసి హ్యాష్ (#) నొక్కండి, లేదా ప్రస్తుత డీల్ కోసం # నొక్కండి.',
+    notFound: 'కోడ్ కనపడలేదు. ప్రస్తుత ఒప్పందం కోసం # నొక్కండి.',
+    menuInstruction: (d) =>
+      `డీల్ ${d.code}, ${d.workerName}. సంపాదన ${d.summary.totalEarned} రూపాయలు, చెల్లింపు ${d.summary.totalSettled} రూపాయలు, మిగిలిన మొత్తం ${d.summary.remainingBalance} రూపాయలు. అవును కోసం 1, కాదు కోసం 2, లెక్క కోసం 3, మళ్ళీ వినడానికి 9, భాష మార్చడానికి 0 నొక్కండి.`,
+    confirmedMsg: (d) =>
+      `ధన్యవాదాలు ${d.workerName}. కీప్యాడ్ ద్వారా అవును నమోదు అయింది.`,
+    declinedMsg: 'కాదు నమోదు అయింది. సమీక్షకు పంపబడింది.',
+    legendSpeech:
+      'నిర్ధారించడానికి 1, తేడా తెలపడానికి 2, ఆదాయం వినడానికి 3, మళ్ళీ వినడానికి 9, భాష మార్చడానికి 0 నొక్కండి.',
+  },
+  bn: {
+    langLabel: 'বাংলা (Bengali)',
+    welcome:
+      'জুবান টোল-ফ্রি IVR-এ স্বাগতম। তামিলের জন্য ১, ইংরেজির জন্য ২, হিন্দির জন্য ৩, বাংলার জন্য ৫ চাপুন।',
+    askDealCode:
+      'আপনার ৪ সংখ্যার ডিল কোড লিখে হ্যাশ (#) চাপুন, অথবা চালু ডিল শুনতে # চাপুন।',
+    notFound: 'কোড পাওয়া যায়নি। চালু চুক্তি শুনতে # চাপুন।',
+    menuInstruction: (d) =>
+      `ডিল ${d.code}, ${d.workerName}। আয় ${d.summary.totalEarned} টাকা, পাওয়া গেছে ${d.summary.totalSettled} টাকা, বাকি ${d.summary.remainingBalance} টাকা। হ্যাঁ বলতে ১, না বলতে ২, হিসাব শুনতে ৩, আবার শুনতে ৯, ভাষা বদলাতে ০ চাপুন।`,
+    confirmedMsg: (d) =>
+      `ধন্যবাদ ${d.workerName}। কিপ্যাডে হ্যাঁ নথিভুক্ত হয়েছে।`,
+    declinedMsg: 'না নথিভুক্ত হয়েছে। যাচাইয়ের জন্য পাঠানো হয়েছে।',
+    legendSpeech:
+      'নিশ্চিত করতে ১, গরমিল জানাতে ২, আয়ের হিসাব শুনতে ৩, আবার শুনতে ৯ এবং ভাষা মেনুর জন্য ০ চাপুন।',
+  },
+};
+
+interface IvrUiStrings {
+  simBadge: string;
+  pageTitle: string;
+  pageDesc: string;
+  voiceMenuHeading: string;
+  retrieveHeading: string;
+  loadedDeal: string;
+  earned: string;
+  paid: string;
+  remaining: string;
+  guideHeading: string;
+  pressPrefix: string;
+  confirmDesc: string;
+  flagDesc: string;
+  hearSummaryDesc: string;
+  repeatDesc: string;
+  zeroStarDesc: string;
+  notFoundErr: (code: string, fallbackCode: string) => string;
+  lcdBrand: string;
+  lcdReadyTitle: string;
+  lcdReadySub: string;
+  lcdSelectLang: string;
+  lcdEnterCode: string;
+  lcdPressHashFor: (code: string) => string;
+  lcdDealLabel: string;
+  lcdBalanceDue: string;
+  lcdPending: string;
+  lcdPress1: string;
+  lcdSavedSuffix: string;
+  lcdFlaggedSuffix: string;
+  lcdConfirmFor: (code: string) => string;
+  lcdReviewFor: (code: string) => string;
+  callBtn: string;
+  endBtn: string;
+  balShort: string;
+  repeatShort: string;
+  langShort: string;
+  lookupShort: string;
+  codeShort: string;
+}
+
+const IVR_UI: Record<IvrLang, IvrUiStrings> = {
+  ta: {
+    simBadge: 'IVR சிமுலேஷன் · கட்டணமில்லா எண் 1800-000-ZUBAAN (தொலைபேசி மாதிரி)',
+    pageTitle: 'கீபேட் போன் கட்டணமில்லா IVR முறை',
+    pageDesc:
+      '₹1,500 கீபேட் போன் தொழிலாளர்கள் கட்டணமில்லா எண்ணில் அழைத்து தமிழ், English அல்லது हिन्दी தேர்வு செய்து 4 இலக்க ஒப்பந்த எண்ணால் சம்பள விவரத்தைக் கேட்டு 1 (சரி) / 2 (தவறு) அழுத்தி உறுதிப்படுத்தலாம்.',
+    voiceMenuHeading: 'குரல் மெனு மொழி (அழைப்பில் 1 / 2 / 3 அழுத்தலாம்)',
+    retrieveHeading: 'ஒப்பந்த எண்ணால் விவரம் & சம்பளம் கேட்க',
+    loadedDeal: 'திறந்த ஒப்பந்தம்',
+    earned: 'சம்பாதித்தது',
+    paid: 'பெற்றது',
+    remaining: 'மீதி',
+    guideHeading: 'கீபேட் வழிகாட்டி (DTMF)',
+    pressPrefix: 'அழுத்துக',
+    confirmDesc: 'சம்மதிக்க / கட்டணம் உறுதிசெய்',
+    flagDesc: 'முரண்பாடு / தவறு பதிவுசெய்',
+    hearSummaryDesc: 'சம்பளம் & மீதித் தொகை கேள்',
+    repeatDesc: 'குரல் மெனுவை மீண்டும் கேள்',
+    zeroStarDesc: '0: மொழி மெனு · *: புதிய ஒப்பந்த எண்',
+    notFoundErr: (c, fb) =>
+      `"${c}" எண் கிடைக்கவில்லை — ${fb}, 4821, 6104, அல்லது 3095 முயற்சிக்கவும்.`,
+    lcdBrand: '1800-ZUBAAN (தமிழ்)',
+    lcdReadyTitle: 'கட்டணமில்லா IVR தயார்',
+    lcdReadySub: 'அழைக்க பச்சை Call பட்டனை அழுத்தவும்',
+    lcdSelectLang: 'குரல் மொழியைத் தேர்வு செய்க',
+    lcdEnterCode: '4 இலக்க எண் + # அழுத்தவும்',
+    lcdPressHashFor: (c) => `நடப்பு #${c} திறக்க # அழுத்தவும்`,
+    lcdDealLabel: 'ஒப்பந்தம்',
+    lcdBalanceDue: 'மீதித் தொகை',
+    lcdPending: 'நிலுவை',
+    lcdPress1: '1 அழுத்துக',
+    lcdSavedSuffix: 'பதிவானது',
+    lcdFlaggedSuffix: 'குறிக்கப்பட்டது',
+    lcdConfirmFor: (c) => `#${c} ஒப்பந்தம் உறுதி செய்யப்பட்டது`,
+    lcdReviewFor: (c) => `#${c} சரிபார்ப்புக்கு அனுப்பப்பட்டது`,
+    callBtn: 'அழை (Call)',
+    endBtn: 'துண்டி (End)',
+    balShort: 'கணக்கு',
+    repeatShort: 'மீண்டும்',
+    langShort: 'மொழி',
+    lookupShort: 'தேடு',
+    codeShort: 'எண்',
+  },
+  hi: {
+    simBadge: 'IVR सिमुलेशन · टोल-फ्री 1800-000-ZUBAAN (टेलीफ़ोनी मॉडल)',
+    pageTitle: 'कीपैड फ़ोन टोल-फ्री IVR मोड',
+    pageDesc:
+      '₹1,500 वाले कीपैड फ़ोन पर कामगार टोल-फ्री कॉल करके தமிழ், English या हिन्दी चुनते हैं, 4 अंकों का डील कोड डालकर मजदूरी सुनते हैं और 1 (हाँ) / 2 (नहीं) दबाकर पुष्टि करते हैं।',
+    voiceMenuHeading: 'वॉयस मेनू भाषा (कॉल में 1 / 2 / 3 दबाएं)',
+    retrieveHeading: 'डील कोड से समझौता व कमाई खोजें',
+    loadedDeal: 'खुली डील',
+    earned: 'कमाई',
+    paid: 'मिला',
+    remaining: 'बाकी',
+    guideHeading: 'कीपैड गाइड (DTMF)',
+    pressPrefix: 'दबाएं',
+    confirmDesc: 'भुगतान / समझौता पक्का करें',
+    flagDesc: 'गड़बड़ी / अंतर दर्ज करें',
+    hearSummaryDesc: 'कमाई और बाकी पैसा सुनें',
+    repeatDesc: 'वॉयस मेनू दोहराएं',
+    zeroStarDesc: '0: भाषा मेनू · *: नया डील कोड डालें',
+    notFoundErr: (c, fb) =>
+      `कोड "${c}" नहीं मिला — ${fb}, 4821, 6104, या 3095 आज़माएं।`,
+    lcdBrand: '1800-ZUBAAN (हिन्दी)',
+    lcdReadyTitle: 'टोल-फ्री IVR तैयार',
+    lcdReadySub: 'कॉल शुरू करने के लिए हरा बटन दबाएं',
+    lcdSelectLang: 'वॉयस भाषा चुनें',
+    lcdEnterCode: '4 अंकों का कोड + # दबाएं',
+    lcdPressHashFor: (c) => `चालू #${c} के लिए # दबाएं`,
+    lcdDealLabel: 'डील',
+    lcdBalanceDue: 'बाकी पैसा',
+    lcdPending: 'बाकी पुष्टि',
+    lcdPress1: '1 दबाएं',
+    lcdSavedSuffix: 'दर्ज हुआ',
+    lcdFlaggedSuffix: 'चिह्नित',
+    lcdConfirmFor: (c) => `#${c} की पुष्टि दर्ज हो गई`,
+    lcdReviewFor: (c) => `#${c} जांच के लिए भेजा गया`,
+    callBtn: 'कॉल (Call)',
+    endBtn: 'बंद (End)',
+    balShort: 'हिसाब',
+    repeatShort: 'दोहराएं',
+    langShort: 'भाषा',
+    lookupShort: 'खोजें',
+    codeShort: 'कोड',
+  },
+  en: {
+    simBadge:
+      'IVR Simulation · Toll-Free 1800-000-ZUBAAN (Placeholder until telephony provider integration)',
+    pageTitle: 'Feature-Phone Toll-Free IVR Mode',
+    pageDesc:
+      'Workers on ₹1,500 keypad phones call Zubaan toll-free, select தமிழ் (Tamil), English, or हिन्दी (Hindi), enter a 4-digit Deal Code to hear their wage summary, and confirm payments using keypad digits.',
+    voiceMenuHeading: 'Voice Menu Language (or press 1 / 2 / 3 during call)',
+    retrieveHeading: 'Retrieve Agreement & Earnings by Deal Code',
+    loadedDeal: 'Loaded Deal',
+    earned: 'Earned',
+    paid: 'Paid',
+    remaining: 'Remaining',
+    guideHeading: 'Keypad Guide (DTMF)',
+    pressPrefix: 'Press',
+    confirmDesc: 'Confirm Payment or Agreement',
+    flagDesc: 'Flag Discrepancy',
+    hearSummaryDesc: 'Hear Earnings & Balance Summary',
+    repeatDesc: 'Repeat Voice Menu',
+    zeroStarDesc: '0: Language Menu · *: Enter New Deal Code',
+    notFoundErr: (c, fb) =>
+      `Code "${c}" not found — try ${fb}, 4821, 6104, or 3095.`,
+    lcdBrand: '1800-ZUBAAN (SIM)',
+    lcdReadyTitle: 'Toll-Free IVR Ready',
+    lcdReadySub: 'Press green Call button to begin simulated IVR call',
+    lcdSelectLang: 'Select Voice Language',
+    lcdEnterCode: 'Enter 4-Digit Deal Code + #',
+    lcdPressHashFor: (c) => `Press # for active #${c}`,
+    lcdDealLabel: 'Deal',
+    lcdBalanceDue: 'Balance Due',
+    lcdPending: 'Pending',
+    lcdPress1: 'Press 1',
+    lcdSavedSuffix: 'SAVED',
+    lcdFlaggedSuffix: 'FLAGGED',
+    lcdConfirmFor: (c) => `Confirmation recorded for #${c}`,
+    lcdReviewFor: (c) => `Marked for review on #${c}`,
+    callBtn: 'Call',
+    endBtn: 'End',
+    balShort: 'Balance',
+    repeatShort: 'Repeat',
+    langShort: 'Lang',
+    lookupShort: 'Lookup',
+    codeShort: 'Code',
+  },
+  te: {
+    simBadge: 'IVR సిమ్యులేషన్ · టోల్-ఫ్రీ 1800-000-ZUBAAN',
+    pageTitle: 'కీప్యాడ్ ఫోన్ టోల్-ఫ్రీ IVR మోడ్',
+    pageDesc:
+      '₹1,500 కీప్యాడ్ ఫోన్ ద్వారా టోల్-ఫ్రీ కాల్ చేసి మీ భాషలో 4 అంకెల డీల్ కోడ్‌తో జీత వివరాలు విని 1 / 2 నొక్కి నిర్ధారించండి.',
+    voiceMenuHeading: 'వాయిస్ మెనూ భాష (కాల్‌లో 1 / 2 / 3 నొక్కండి)',
+    retrieveHeading: 'డీల్ కోడ్ ద్వారా ఒప్పందం & ఆదాయం చూడండి',
+    loadedDeal: 'లోడ్ చేసిన డీల్',
+    earned: 'సంపాదన',
+    paid: 'చెల్లింపు',
+    remaining: 'మిగిలినది',
+    guideHeading: 'కీప్యాడ్ గైడ్ (DTMF)',
+    pressPrefix: 'నొక్కండి',
+    confirmDesc: 'చెల్లింపు లేదా ఒప్పందం నిర్ధారించండి',
+    flagDesc: 'తేడా తెలపండి',
+    hearSummaryDesc: 'ఆదాయం & మిగిలిన మొత్తం వినండి',
+    repeatDesc: 'వాయిస్ మెనూ మళ్ళీ వినండి',
+    zeroStarDesc: '0: భాష మెనూ · *: కొత్త డీల్ కోడ్',
+    notFoundErr: (c, fb) =>
+      `కోడ్ "${c}" కనపడలేదు — ${fb}, 4821, 6104, లేదా 3095 ప్రయత్నించండి.`,
+    lcdBrand: '1800-ZUBAAN (తెలుగు)',
+    lcdReadyTitle: 'టోల్-ఫ్రీ IVR సిద్ధం',
+    lcdReadySub: 'కాల్ ప్రారంభించడానికి ఆకుపచ్చ Call నొక్కండి',
+    lcdSelectLang: 'వాయిస్ భాష ఎంచుకోండి',
+    lcdEnterCode: '4 అంకెల కోడ్ + # నొక్కండి',
+    lcdPressHashFor: (c) => `ప్రస్తుత #${c} కోసం # నొక్కండి`,
+    lcdDealLabel: 'డీల్',
+    lcdBalanceDue: 'మిగిలిన మొత్తం',
+    lcdPending: 'పెండింగ్',
+    lcdPress1: '1 నొక్కండి',
+    lcdSavedSuffix: 'నమోదైంది',
+    lcdFlaggedSuffix: 'గుర్తించబడింది',
+    lcdConfirmFor: (c) => `#${c} నిర్ధారణ నమోదైంది`,
+    lcdReviewFor: (c) => `#${c} సమీక్షకు పంపబడింది`,
+    callBtn: 'కాల్',
+    endBtn: 'ఆపు',
+    balShort: 'లెక్క',
+    repeatShort: 'మళ్ళీ',
+    langShort: 'భాష',
+    lookupShort: 'వెతుకు',
+    codeShort: 'కోడ్',
+  },
+  bn: {
+    simBadge: 'IVR সিমুলেশন · টোল-ফ্রি 1800-000-ZUBAAN',
+    pageTitle: 'কিপ্যাড ফোন টোল-ফ্রি IVR মোড',
+    pageDesc:
+      '₹১,৫০০ কিপ্যাড ফোনে টোল-ফ্রি কল করে ভাষা বেছে ৪ সংখ্যার ডিল কোড দিয়ে মজুরির হিসাব শুনে ১ / ২ চেপে নিশ্চিত করুন।',
+    voiceMenuHeading: 'ভয়েস মেনু ভাষা (কলে ১ / ২ / ৩ চাপুন)',
+    retrieveHeading: 'ডিল কোড দিয়ে চুক্তি ও আয় খুঁজুন',
+    loadedDeal: 'খোলা ডিল',
+    earned: 'আয়',
+    paid: 'পাওয়া',
+    remaining: 'বাকি',
+    guideHeading: 'কিপ্যাড গাইড (DTMF)',
+    pressPrefix: 'চাপুন',
+    confirmDesc: 'পেমেন্ট বা চুক্তি নিশ্চিত করুন',
+    flagDesc: 'গরমিল জানান',
+    hearSummaryDesc: 'আয় ও বাকি টাকা শুনুন',
+    repeatDesc: 'ভয়েস মেনু আবার শুনুন',
+    zeroStarDesc: '0: ভাষা মেনু · *: নতুন ডিল কোড',
+    notFoundErr: (c, fb) =>
+      `কোড "${c}" পাওয়া যায়নি — ${fb}, 4821, 6104, বা 3095 চেষ্টা করুন।`,
+    lcdBrand: '1800-ZUBAAN (বাংলা)',
+    lcdReadyTitle: 'টোল-ফ্রি IVR প্রস্তুত',
+    lcdReadySub: 'কল শুরু করতে সবুজ Call বোতাম চাপুন',
+    lcdSelectLang: 'ভয়েস ভাষা বেছে নিন',
+    lcdEnterCode: '৪ সংখ্যার কোড + # চাপুন',
+    lcdPressHashFor: (c) => `চালু #${c} শুনতে # চাপুন`,
+    lcdDealLabel: 'ডিল',
+    lcdBalanceDue: 'বাকি পাওনা',
+    lcdPending: 'বাকি সম্মতি',
+    lcdPress1: '১ চাপুন',
+    lcdSavedSuffix: 'সংরক্ষিত',
+    lcdFlaggedSuffix: 'চিহ্নিত',
+    lcdConfirmFor: (c) => `#${c} নিশ্চিত করা হয়েছে`,
+    lcdReviewFor: (c) => `#${c} যাচাইয়ের জন্য পাঠানো হয়েছে`,
+    callBtn: 'কল',
+    endBtn: 'শেষ',
+    balShort: 'হিসাব',
+    repeatShort: 'আবার',
+    langShort: 'ভাষা',
+    lookupShort: 'খোঁজ',
+    codeShort: 'কোড',
+  },
 };
 
 export function KeypadMode({
@@ -139,10 +424,13 @@ export function KeypadMode({
   savedAgreements,
   onConfirmPendingEntry,
 }: KeypadModeProps) {
-  const defaultIvrLang: IvrLang =
-    workerLang === 'hi' ? 'hi' : workerLang === 'en' ? 'en' : 'ta';
+  const [ivrLang, setIvrLang] = useState<IvrLang>(workerLang);
+  useEffect(() => {
+    setIvrLang(workerLang);
+  }, [workerLang]);
 
-  const [ivrLang, setIvrLang] = useState<IvrLang>(defaultIvrLang);
+  const ui = IVR_UI[ivrLang] || IVR_UI.ta;
+  const langMeta = LANGUAGES[ivrLang] || LANGUAGES.ta;
   const [stage, setStage] = useState<CallStage>('idle');
   const [lastKey, setLastKey] = useState<string | null>(null);
   const [dialedCode, setDialedCode] = useState('');
@@ -273,9 +561,7 @@ export function KeypadMode({
         );
 
       if (!known) {
-        setLookupError(
-          `Code "${clean}" not found — try ${activeDealSuffix}, 4821, 6104, or 3095.`
-        );
+        setLookupError(ui.notFoundErr(clean, activeDealSuffix));
         speakText(IVR_PROMPTS[ivrLang].notFound, ivrLang);
         return;
       }
@@ -294,6 +580,7 @@ export function KeypadMode({
       ivrLang,
       resolvedDeal,
       savedAgreements,
+      ui,
       verificationCode,
     ]
   );
@@ -323,6 +610,14 @@ export function KeypadMode({
           setIvrLang('hi');
           setStage('deal_code');
           speakText(IVR_PROMPTS.hi.askDealCode, 'hi');
+        } else if (key === '4') {
+          setIvrLang('te');
+          setStage('deal_code');
+          speakText(IVR_PROMPTS.te.askDealCode, 'te');
+        } else if (key === '5') {
+          setIvrLang('bn');
+          setStage('deal_code');
+          speakText(IVR_PROMPTS.bn.askDealCode, 'bn');
         } else if (key === '9') {
           speakText(IVR_PROMPTS[ivrLang].welcome, ivrLang);
         }
@@ -365,6 +660,10 @@ export function KeypadMode({
               ? `சம்பாதித்தது ${resolvedDeal.summary.totalEarned} ரூபாய், பெற்றது ${resolvedDeal.summary.totalSettled} ரூபாய், மீதி ${resolvedDeal.summary.remainingBalance} ரூபாய்.`
               : ivrLang === 'hi'
               ? `कुल कमाई ${resolvedDeal.summary.totalEarned} रुपये, मिला ${resolvedDeal.summary.totalSettled} रुपये, बाकी पैसा ${resolvedDeal.summary.remainingBalance} रुपये।`
+              : ivrLang === 'te'
+              ? `సంపాదన ${resolvedDeal.summary.totalEarned} రూపాయలు, చెల్లింపు ${resolvedDeal.summary.totalSettled} రూపాయలు, మిగిలినది ${resolvedDeal.summary.remainingBalance} రూపాయలు.`
+              : ivrLang === 'bn'
+              ? `আয় ${resolvedDeal.summary.totalEarned} টাকা, পাওয়া গেছে ${resolvedDeal.summary.totalSettled} টাকা, বাকি ${resolvedDeal.summary.remainingBalance} টাকা।`
               : `Earned ${resolvedDeal.summary.totalEarned} rupees. Paid ${resolvedDeal.summary.totalSettled} rupees. Balance due ${resolvedDeal.summary.remainingBalance} rupees.`;
           speakText(`${script} ${earnedPart}`, ivrLang);
         } else if (key === '9') {
@@ -411,12 +710,12 @@ export function KeypadMode({
       {/* IVR Accessibility Guide & Controls */}
       <div className="space-y-4">
         <div className="rounded-2xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-extrabold text-amber-950">
-          IVR Simulation · Toll-Free 1800-000-ZUBAAN (Placeholder until telephony provider integration)
+          {ui.simBadge}
         </div>
 
         <div className="flex items-center justify-between gap-3">
           <h1 className="text-2xl font-extrabold text-stone-900">
-            Feature-Phone Toll-Free IVR Mode
+            {ui.pageTitle}
           </h1>
           <SpeakButton
             text={localizePromptSpeech(ivrLang, 'ivr_intro')}
@@ -426,14 +725,12 @@ export function KeypadMode({
           />
         </div>
 
-        <p className="text-sm text-stone-700 leading-relaxed">
-          Workers on ₹1,500 keypad phones call Zubaan toll-free, select <strong>தமிழ் (Tamil)</strong>, <strong>English</strong>, or <strong>हिन्दी (Hindi)</strong>, enter a 4-digit Deal Code to hear their wage summary, and confirm payments using keypad digits.
-        </p>
+        <p className="text-sm text-stone-700 leading-relaxed">{ui.pageDesc}</p>
 
         {/* Direct Voice Menu Language Switcher */}
         <div className="rounded-3xl border border-stone-200 bg-white p-4 space-y-2.5">
           <div className="text-xs font-bold text-stone-500">
-            Voice Menu Language (or press 1 / 2 / 3 during call)
+            {ui.voiceMenuHeading}
           </div>
           <div className="grid grid-cols-3 gap-2">
             {(
@@ -441,6 +738,8 @@ export function KeypadMode({
                 { code: 'ta', label: '1 · தமிழ்' },
                 { code: 'en', label: '2 · English' },
                 { code: 'hi', label: '3 · हिन्दी' },
+                { code: 'te', label: '4 · తెలుగు' },
+                { code: 'bn', label: '5 · বাংলা' },
               ] as const
             ).map((opt) => (
               <button
@@ -471,7 +770,7 @@ export function KeypadMode({
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-bold text-stone-500 flex items-center gap-1.5">
               <Search className="w-3.5 h-3.5" />
-              <span>Retrieve Agreement &amp; Earnings by Deal Code</span>
+              <span>{ui.retrieveHeading}</span>
             </span>
             <SpeakButton
               text={IVR_PROMPTS[ivrLang].menuInstruction(resolvedDeal)}
@@ -498,6 +797,10 @@ export function KeypadMode({
                       ? `ஒப்பந்த எண் ${code}, ${title} திறக்கப்பட்டது. முழு விவரம் கேட்க 3 அல்லது உறுதிப்படுத்த 1 அழுத்தவும்.`
                       : ivrLang === 'hi'
                       ? `डील कोड ${code}, ${title} खुल गया। पूरा हिसाब सुनने के लिए 3 या पुष्टि के लिए 1 दबाएं।`
+                      : ivrLang === 'te'
+                      ? `డీల్ కోడ్ ${code}, ${title} తెరవబడింది. పూర్తి వివరాలు వినడానికి 3 లేదా నిర్ధారించడానికి 1 నొక్కండి.`
+                      : ivrLang === 'bn'
+                      ? `ডিল কোড ${code}, ${title} খোলা হয়েছে। পুরো হিসাব শুনতে ৩ অথবা নিশ্চিত করতে ১ চাপুন।`
                       : `Opening deal code ${code}, ${title}. Press 3 to hear full earnings, or 1 to confirm.`;
                   speakText(quickMsg, ivrLang);
                 }}
@@ -518,11 +821,11 @@ export function KeypadMode({
 
           <div className="rounded-2xl bg-[#FAF8F4] border border-stone-200 p-3 text-xs space-y-1">
             <div className="font-extrabold text-stone-900">
-              Loaded Deal #{resolvedDeal.code} · {resolvedDeal.workerName}
+              {ui.loadedDeal} #{resolvedDeal.code} · {resolvedDeal.workerName}
             </div>
             <div className="text-stone-700 tabular-nums">
-              Earned: <strong>{formatRupees(resolvedDeal.summary.totalEarned)}</strong> · Paid:{' '}
-              <strong>{formatRupees(resolvedDeal.summary.totalSettled)}</strong> · Remaining:{' '}
+              {ui.earned}: <strong>{formatRupees(resolvedDeal.summary.totalEarned)}</strong> · {ui.paid}:{' '}
+              <strong>{formatRupees(resolvedDeal.summary.totalSettled)}</strong> · {ui.remaining}:{' '}
               <strong className="text-amber-900">
                 {formatRupees(resolvedDeal.summary.remainingBalance)}
               </strong>
@@ -533,7 +836,7 @@ export function KeypadMode({
         {/* Keypad Legend */}
         <div className="rounded-3xl border border-stone-200 bg-white p-4 space-y-2 text-xs">
           <div className="flex items-center justify-between gap-2 pb-1 border-b border-stone-100">
-            <span className="font-bold text-stone-500">Keypad Guide (DTMF)</span>
+            <span className="font-bold text-stone-500">{ui.guideHeading}</span>
             <SpeakButton
               text={IVR_PROMPTS[ivrLang].legendSpeech}
               lang={ivrLang}
@@ -541,42 +844,44 @@ export function KeypadMode({
               ariaLabel="Read keypad guide aloud"
             />
           </div>
-          <div className="flex justify-between py-1 border-b border-stone-100">
-            <span className="font-mono-tabular font-extrabold text-emerald-800">
-              Press 1
+          <div className="flex justify-between py-1 border-b border-stone-100 gap-2">
+            <span className="font-mono-tabular font-extrabold text-emerald-800 shrink-0">
+              {ui.pressPrefix} 1
             </span>
-            <span className="font-bold text-stone-900">
-              Haan / Confirm Payment or Agreement
-            </span>
-          </div>
-          <div className="flex justify-between py-1 border-b border-stone-100">
-            <span className="font-mono-tabular font-extrabold text-red-700">
-              Press 2
-            </span>
-            <span className="font-bold text-stone-900">
-              Nahi / Flag Discrepancy
+            <span className="font-bold text-stone-900 text-right">
+              {langMeta.haanWord} ({langMeta.haanNativeWord}) / {ui.confirmDesc}
             </span>
           </div>
-          <div className="flex justify-between py-1 border-b border-stone-100">
-            <span className="font-mono-tabular font-extrabold text-sky-800">
-              Press 3
+          <div className="flex justify-between py-1 border-b border-stone-100 gap-2">
+            <span className="font-mono-tabular font-extrabold text-red-700 shrink-0">
+              {ui.pressPrefix} 2
             </span>
-            <span className="font-bold text-stone-900">
-              Hear Earnings &amp; Balance Summary
+            <span className="font-bold text-stone-900 text-right">
+              {langMeta.nahiWord} ({langMeta.nahiNativeWord}) / {ui.flagDesc}
             </span>
           </div>
-          <div className="flex justify-between py-1 border-b border-stone-100">
-            <span className="font-mono-tabular font-extrabold text-amber-800">
-              Press 9
+          <div className="flex justify-between py-1 border-b border-stone-100 gap-2">
+            <span className="font-mono-tabular font-extrabold text-sky-800 shrink-0">
+              {ui.pressPrefix} 3
             </span>
-            <span className="font-bold text-stone-900">Repeat Voice Menu</span>
+            <span className="font-bold text-stone-900 text-right">
+              {ui.hearSummaryDesc}
+            </span>
           </div>
-          <div className="flex justify-between py-1">
-            <span className="font-mono-tabular font-extrabold text-stone-700">
-              Press 0 / *
+          <div className="flex justify-between py-1 border-b border-stone-100 gap-2">
+            <span className="font-mono-tabular font-extrabold text-amber-800 shrink-0">
+              {ui.pressPrefix} 9
             </span>
-            <span className="font-bold text-stone-900">
-              0: Language Menu · *: Enter New Deal Code
+            <span className="font-bold text-stone-900 text-right">
+              {ui.repeatDesc}
+            </span>
+          </div>
+          <div className="flex justify-between py-1 gap-2">
+            <span className="font-mono-tabular font-extrabold text-stone-700 shrink-0">
+              {ui.pressPrefix} 0 / *
+            </span>
+            <span className="font-bold text-stone-900 text-right">
+              {ui.zeroStarDesc}
             </span>
           </div>
         </div>
@@ -587,20 +892,14 @@ export function KeypadMode({
         {/* LCD Screen */}
         <div className="rounded-2xl bg-[#D9E5D6] text-stone-900 p-4 min-h-[196px] flex flex-col justify-between border-2 border-stone-800">
           <div className="flex items-center justify-between text-[11px] font-bold text-stone-700">
-            <span>1800-ZUBAAN (SIM)</span>
-            <span>
-              {ivrLang === 'ta'
-                ? 'தமிழ்'
-                : ivrLang === 'hi'
-                ? 'हिन्दी'
-                : LANGUAGES[ivrLang].name}
-            </span>
+            <span>{ui.lcdBrand}</span>
+            <span>{langMeta.nativeName}</span>
           </div>
 
           <div className="my-2">
             <AnimatePresence mode="wait">
               <motion.div
-                key={stage}
+                key={`${stage}-${ivrLang}`}
                 initial={{ opacity: 0, x: 8 }}
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: -8 }}
@@ -608,9 +907,9 @@ export function KeypadMode({
               >
                 {stage === 'idle' && (
                   <div className="text-center space-y-1.5">
-                    <div className="text-base font-extrabold">Toll-Free IVR Ready</div>
+                    <div className="text-base font-extrabold">{ui.lcdReadyTitle}</div>
                     <div className="text-xs text-stone-700">
-                      Press green Call button to begin simulated IVR call
+                      {ui.lcdReadySub}
                     </div>
                   </div>
                 )}
@@ -619,24 +918,25 @@ export function KeypadMode({
                   <div className="space-y-1 text-xs font-bold">
                     <div className="flex items-center gap-1.5 text-emerald-900 font-extrabold">
                       <Volume2 className="w-4 h-4" />
-                      <span>Select Voice Language</span>
+                      <span>{ui.lcdSelectLang}</span>
                     </div>
                     <div>1: தமிழ் (Tamil)</div>
                     <div>2: English</div>
                     <div>3: हिन्दी (Hindi)</div>
+                    <div>4: తెలుగు · 5: বাংলা</div>
                   </div>
                 )}
 
                 {stage === 'deal_code' && (
                   <div className="text-center space-y-1.5">
                     <div className="text-xs font-extrabold text-stone-700">
-                      Enter 4-Digit Deal Code + #
+                      {ui.lcdEnterCode}
                     </div>
                     <div className="font-mono-tabular text-2xl font-extrabold tracking-widest bg-white/60 rounded-lg py-1">
                       {dialedCode.padEnd(4, '_')}
                     </div>
                     <div className="text-[11px] text-stone-700">
-                      Press # for active #{activeDealSuffix}
+                      {ui.lcdPressHashFor(activeDealSuffix)}
                     </div>
                   </div>
                 )}
@@ -646,19 +946,19 @@ export function KeypadMode({
                     <div className="flex items-center gap-1.5 text-xs font-extrabold text-emerald-900">
                       <Volume2 className="w-4 h-4" />
                       <span>
-                        Deal #{resolvedDeal.code} · {resolvedDeal.workerName}
+                        {ui.lcdDealLabel} #{resolvedDeal.code} · {resolvedDeal.workerName}
                       </span>
                     </div>
                     <div className="text-xs font-bold leading-snug tabular-nums">
-                      Earned {formatRupees(resolvedDeal.summary.totalEarned)} · Paid{' '}
+                      {ui.earned} {formatRupees(resolvedDeal.summary.totalEarned)} · {ui.paid}{' '}
                       {formatRupees(resolvedDeal.summary.totalSettled)}
                     </div>
                     <div className="text-xs font-extrabold text-stone-950 tabular-nums">
-                      Balance Due: {formatRupees(resolvedDeal.summary.remainingBalance)}
+                      {ui.lcdBalanceDue}: {formatRupees(resolvedDeal.summary.remainingBalance)}
                     </div>
                     {resolvedDeal.pendingEntry && (
                       <div className="text-[11px] font-bold text-amber-900">
-                        Pending: {formatRupees(resolvedDeal.pendingEntry.amount)} (Press 1)
+                        {ui.lcdPending}: {formatRupees(resolvedDeal.pendingEntry.amount)} ({ui.lcdPress1})
                       </div>
                     )}
                   </div>
@@ -666,23 +966,25 @@ export function KeypadMode({
 
                 {stage === 'agreed' && (
                   <div className="text-center space-y-1.5">
-                    <div className="flex items-center justify-center gap-2 text-lg font-extrabold text-emerald-900">
+                    <div className="flex items-center justify-center gap-2 text-base font-extrabold text-emerald-900">
                       <AnimatedCheckmark size={18} tone="emerald" />
-                      <span>1 = HAAN SAVED</span>
+                      <span>
+                        1 = {langMeta.haanWord} ({langMeta.haanNativeWord}) {ui.lcdSavedSuffix}
+                      </span>
                     </div>
                     <div className="text-xs font-semibold">
-                      Confirmation recorded for #{resolvedDeal.code}
+                      {ui.lcdConfirmFor(resolvedDeal.code)}
                     </div>
                   </div>
                 )}
 
                 {stage === 'declined' && (
                   <div className="text-center space-y-1">
-                    <div className="text-lg font-extrabold text-red-800">
-                      2 = NAHI FLAGGED
+                    <div className="text-base font-extrabold text-red-800">
+                      2 = {langMeta.nahiWord} ({langMeta.nahiNativeWord}) {ui.lcdFlaggedSuffix}
                     </div>
                     <div className="text-xs font-semibold">
-                      Marked for review on #{resolvedDeal.code}
+                      {ui.lcdReviewFor(resolvedDeal.code)}
                     </div>
                   </div>
                 )}
@@ -691,10 +993,10 @@ export function KeypadMode({
           </div>
 
           <div className="flex items-center justify-between text-[10px] font-mono-tabular font-bold border-t border-stone-400/50 pt-1.5">
-            <span>1:Haan</span>
-            <span>2:Nahi</span>
-            <span>3:Balance</span>
-            <span>0:Lang</span>
+            <span>1:{langMeta.haanNativeWord}</span>
+            <span>2:{langMeta.nahiNativeWord}</span>
+            <span>3:{ui.balShort}</span>
+            <span>0:{ui.langShort}</span>
           </div>
         </div>
 
@@ -703,18 +1005,18 @@ export function KeypadMode({
           <button
             type="button"
             onClick={startCall}
-            className="min-h-[56px] rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm flex items-center justify-center gap-2"
+            className="min-h-[56px] rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5"
           >
-            <PhoneCall className="w-5 h-5" />
-            <span>Call</span>
+            <PhoneCall className="w-4 h-4 shrink-0" />
+            <span>{ui.callBtn}</span>
           </button>
           <button
             type="button"
             onClick={endCall}
-            className="min-h-[56px] rounded-2xl bg-red-600 hover:bg-red-500 text-white font-extrabold text-sm flex items-center justify-center gap-2"
+            className="min-h-[56px] rounded-2xl bg-red-600 hover:bg-red-500 text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5"
           >
-            <PhoneOff className="w-5 h-5" />
-            <span>End</span>
+            <PhoneOff className="w-4 h-4 shrink-0" />
+            <span>{ui.endBtn}</span>
           </button>
         </div>
 
@@ -723,19 +1025,19 @@ export function KeypadMode({
           {keys.map((k) => {
             const sub =
               k === '1'
-                ? 'Haan/TA'
+                ? langMeta.haanNativeWord
                 : k === '2'
-                ? 'Nahi/EN'
+                ? langMeta.nahiNativeWord
                 : k === '3'
-                ? 'Bal/HI'
+                ? ui.balShort
                 : k === '9'
-                ? 'Repeat'
+                ? ui.repeatShort
                 : k === '0'
-                ? 'Lang'
+                ? ui.langShort
                 : k === '#'
-                ? 'Lookup'
+                ? ui.lookupShort
                 : k === '*'
-                ? 'Code'
+                ? ui.codeShort
                 : '';
             const highlight =
               k === '1'
@@ -761,7 +1063,7 @@ export function KeypadMode({
                   {k}
                 </span>
                 {sub && (
-                  <span className="text-[10px] font-bold opacity-90 mt-0.5">
+                  <span className="text-[10px] font-bold opacity-90 mt-0.5 truncate max-w-full px-1">
                     {sub}
                   </span>
                 )}

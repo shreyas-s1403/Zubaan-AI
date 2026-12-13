@@ -48,6 +48,9 @@ const SCREEN_LABELS: Record<StepId, string> = {
   finance: 'Digital Wage Ledger & Dashboard',
   helper: 'Helper Case Desk',
   keypad: 'Feature-Phone IVR Mode',
+  lab: 'Back-Translation Drift Lab',
+  impact: 'Room Impact & Unit Economics',
+  statement: 'Read-Only Earnings Statement',
 };
 
 const QUICK_COMMANDS = [

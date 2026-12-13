@@ -7,6 +7,19 @@ import {
 } from '../types';
 
 export const LANGUAGES: Record<LanguageCode, LanguageOption> = {
+  ta: {
+    code: 'ta',
+    name: 'Tamil',
+    nativeName: 'தமிழ்',
+    bcp47: 'ta-IN',
+    greeting: 'வணக்கம். ஜுபான் உங்கள் ஒப்பந்தத்தை பதிவு செய்யும்.',
+    haanWord: 'Sari',
+    nahiWord: 'Thappu',
+    haanNativeWord: 'சரி',
+    nahiNativeWord: 'தவறு',
+    haanAliases: ['sari', 'seri', 'சரி', 'aama', 'aamaam', 'ama', 'haan', 'yes', 'ஆமாம்', 'ஆம்'],
+    nahiAliases: ['thappu', 'tappu', 'தவறு', 'தப்பு', 'illai', 'illa', 'nahi', 'no', 'vendam', 'இல்லை'],
+  },
   hi: {
     code: 'hi',
     name: 'Hindi',
@@ -15,19 +28,10 @@ export const LANGUAGES: Record<LanguageCode, LanguageOption> = {
     greeting: 'नमस्ते। ज़ुबान आपकी बात याद रखेगा।',
     haanWord: 'Haan',
     nahiWord: 'Nahi',
+    haanNativeWord: 'हाँ',
+    nahiNativeWord: 'नहीं',
     haanAliases: ['haan', 'han', 'ha', 'yes', 'ok', 'theek', 'thik', 'sahi', 'हाँ', 'हां'],
     nahiAliases: ['nahi', 'nahin', 'na', 'no', 'galat', 'नहीं', 'ना'],
-  },
-  ta: {
-    code: 'ta',
-    name: 'Tamil',
-    nativeName: 'தமிழ்',
-    bcp47: 'ta-IN',
-    greeting: 'வணக்கம். ஜுபான் உங்கள் ஒப்பந்தத்தை பதிவு செய்யும்.',
-    haanWord: 'Aamaam',
-    nahiWord: 'Illai',
-    haanAliases: ['aama', 'aamaam', 'ama', 'haan', 'yes', 'sari', 'ஆமாம்', 'ஆம்'],
-    nahiAliases: ['illai', 'illa', 'nahi', 'no', 'vendam', 'இல்லை'],
   },
   te: {
     code: 'te',
@@ -37,6 +41,8 @@ export const LANGUAGES: Record<LanguageCode, LanguageOption> = {
     greeting: 'నమస్కారం. జుబాన్ మీ మాటను భద్రపరుస్తుంది.',
     haanWord: 'Avunu',
     nahiWord: 'Kaadu',
+    haanNativeWord: 'అవును',
+    nahiNativeWord: 'కాదు',
     haanAliases: ['avunu', 'avnu', 'haan', 'yes', 'sare', 'అవును'],
     nahiAliases: ['kaadu', 'ledu', 'nahi', 'no', 'కాదు', 'లేదు'],
   },
@@ -48,6 +54,8 @@ export const LANGUAGES: Record<LanguageCode, LanguageOption> = {
     greeting: 'নমস্কার. জুবান আপনার কথা হিসাব রাখবে.',
     haanWord: 'Hyan',
     nahiWord: 'Na',
+    haanNativeWord: 'হ্যাঁ',
+    nahiNativeWord: 'না',
     haanAliases: ['hyan', 'ha', 'haan', 'yes', 'thik', 'হ্যাঁ'],
     nahiAliases: ['na', 'nahi', 'no', 'না'],
   },
@@ -57,10 +65,12 @@ export const LANGUAGES: Record<LanguageCode, LanguageOption> = {
     nativeName: 'English',
     bcp47: 'en-IN',
     greeting: 'Hello. Zubaan will record your spoken agreement clearly.',
-    haanWord: 'Yes (Haan)',
-    nahiWord: 'No (Nahi)',
-    haanAliases: ['yes', 'haan', 'yeah', 'yep', 'agree', 'ok', 'confirm'],
-    nahiAliases: ['no', 'nahi', 'nope', 'disagree', 'cancel'],
+    haanWord: 'Yes',
+    nahiWord: 'No',
+    haanNativeWord: 'Yes',
+    nahiNativeWord: 'No',
+    haanAliases: ['yes', 'haan', 'sari', 'yeah', 'yep', 'agree', 'ok', 'confirm'],
+    nahiAliases: ['no', 'nahi', 'thappu', 'nope', 'disagree', 'cancel'],
   },
 };
 
@@ -100,7 +110,7 @@ export const SAMPLE_SCENARIOS: SampleScenario[] = [
     workerName: 'Karthik',
     employerName: 'Murugan',
     workerLang: 'ta',
-    employerLang: 'en',
+    employerLang: 'ta',
     sampleDealHindi: SAMPLE_TAMIL_DEAL,
     sampleDealNote:
       'OMR Sholinganallur Metro & Site Corridor, Chennai: 20 days masonry at ₹800/day (₹16,000 total), ₹2,000 advance, ₹8,000 cash, ₹2,000 UPI, ₹4,000 balance.',
@@ -494,7 +504,7 @@ export function buildReadBackScript(
     case 'hi':
       return `${work}, जगह ${place}${timingsNote}। ${days} दिन का काम, ${rate} रुपये रोज़, कुल ${total} रुपये। ${adv} रुपये एडवांस, और पैसा ${payday}। क्या आप सहमत हैं? हाँ या नहीं बोलें।`;
     case 'ta':
-      return `${place} இடத்தில் ${work}${timingsNote}. ${days} நாள் வேலை, நாள் ஒன்றுக்கு ${rate} ரூபாய், மொத்தம் ${total} ரூபாய். முன்பணம் ${adv} ரூபாய், சம்பளம் ${payday}. நீங்கள் சம்மதிக்கிறீர்களா? ஆமாம் அல்லது இல்லை சொல்லுங்கள்.`;
+      return `${place} இடத்தில் ${work}${timingsNote}. ${days} நாள் வேலை, நாள் ஒன்றுக்கு ${rate} ரூபாய், மொத்தம் ${total} ரூபாய். முன்பணம் ${adv} ரூபாய், சம்பளம் ${payday}. நீங்கள் சம்மதிக்கிறீர்களா? சரி அல்லது தவறு சொல்லுங்கள்.`;
     case 'te':
       return `${place} లో ${work}${timingsNote}. ${days} రోజులు పని, రోజుకు ${rate} రూపాయలు, మొత్తం ${total} రూపాయలు. అడ్వాన్స్ ${adv} రూపాయలు, డబ్బు ${payday}. మీరు ఒప్పుకుంటున్నారా? అవును లేదా కాదు చెప్పండి.`;
     case 'bn':
@@ -518,7 +528,10 @@ export const STEP_VOICE_GUIDES: Record<
     | 'dispute'
     | 'finance'
     | 'helper'
-    | 'keypad',
+    | 'keypad'
+    | 'lab'
+    | 'impact'
+    | 'statement',
     string
   >
 > = {
@@ -534,19 +547,25 @@ export const STEP_VOICE_GUIDES: Record<
     finance: 'यह आपका डिजिटल मजदूरी खाता और कमाई का रिकॉर्ड है। नकद, यूपीआई और बाकी पैसा यहाँ देखें।',
     helper: 'यह मदद डेस्क है। यहाँ नोट और शिकायत पत्र सुन सकते हैं।',
     keypad: 'बटन फोन पर 1 दबाकर हाँ और 2 दबाकर नहीं बोलें।',
+    lab: 'बैक-ट्रांसलेशन ड्रिफ्ट लैब: 20 सैंपल सौदों पर अनुवाद त्रुटियां जांचें।',
+    impact: 'रूम इम्पैक्ट और लागत गणना। यह डेमो डेटा और अनुमानों पर आधारित है।',
+    statement: 'यह बिना फ़ोन नंबर और आईडी के रीड-ओनली कमाई स्टेटमेंट है।',
   },
   ta: {
     language: 'முதலில் உங்கள் மொழியைத் தேர்வு செய்யுங்கள். ஸ்பீக்கர் பட்டனை அழுத்துங்கள்.',
     deal: 'உங்கள் வேலை மற்றும் சம்பளம் பேச மைக் பட்டனை அழுத்துங்கள்.',
     terms: 'ஒரு ஐகானைத் தொட்டு அதைக் கேட்கலாம் அல்லது மாற்றலாம்.',
-    readback: 'உங்கள் மொழியில் ஒப்பந்தத்தைக் கேட்டு ஆமாம் அல்லது இல்லை அழுத்துங்கள்.',
+    readback: 'உங்கள் மொழியில் ஒப்பந்தத்தைக் கேட்டு சரி அல்லது தவறு அழுத்துங்கள்.',
     verify: 'திரையில் உள்ள 4 இலக்க எண்ணை சத்தமாகச் சொல்லுங்கள்.',
     seal: 'இது உங்கள் ஒப்பந்த ஆதார அட்டை. கேட்க ஸ்பீக்கரை அழுத்துங்கள்.',
-    checkin: 'இன்று வேலை நடந்ததா, பணம் கிடைத்ததா? ஆமாம் அல்லது இல்லை அழுத்துங்கள்.',
+    checkin: 'இன்று வேலை நடந்ததா, பணம் கிடைத்ததா? சரி அல்லது தவறு அழுத்துங்கள்.',
     dispute: 'பணம் கிடைக்கவில்லை என்றால் சிவப்பு பட்டனை அழுத்துங்கள்.',
     finance: 'இது உங்கள் டிஜிட்டல் கூலி கணக்கு. ரொக்கம், யுபிஐ மற்றும் மீதித் தொகையை இங்கே பார்க்கலாம்.',
     helper: 'இது உதவி மையம். புகார் கடிதத்தை இங்கே கேட்கலாம்.',
-    keypad: 'கீபேட் போனில் 1 அழுத்தினால் ஆமாம், 2 அழுத்தினால் இல்லை.',
+    keypad: 'கீபேட் போனில் 1 அழுத்தினால் சரி, 2 அழுத்தினால் தவறு.',
+    lab: 'பின்-மொழிபெயர்ப்பு பிழை சோதனை. 20 மாதிரி ஒப்பந்தங்களைச் சோதிக்கலாம்.',
+    impact: 'இந்த அறையின் நிகழ்வுகள் மற்றும் செலவு கணக்கீடு.',
+    statement: 'தொழிலாளர் சம்மதத்துடன் பகிரப்பட்ட read-only வருமானச் சான்று.',
   },
   te: {
     language: 'ముందుగా మీ భాషను ఎంచుకోండి. స్పీకర్ బటన్ నొక్కండి.',
@@ -560,6 +579,9 @@ export const STEP_VOICE_GUIDES: Record<
     finance: 'ఇది మీ డిజిటల్ కూలి ఖాతా. నగదు, యూపీఐ మరియు మిగిలిన డబ్బు ఇక్కడ చూడవచ్చు.',
     helper: 'ఇది సహాయ కేంద్రం. ఇక్కడ కంప్లైంట్ లెటర్ వినవచ్చు.',
     keypad: 'కీప్యాడ్ ఫోన్ లో 1 నొక్కితే అవును, 2 నొక్కితే కాదు.',
+    lab: 'బ్యాక్-ట్రాన్స్‌లేషన్ డ్రిఫ్ట్ ల్యాబ్. 20 నమూనా ఒప్పందాలను తనిఖీ చేయండి.',
+    impact: 'ప్రస్తుత రూమ్ ఈవెంట్స్ మరియు ఖర్చుల గణన.',
+    statement: 'ఫోన్ నంబర్లు లేకుండా రీడ్-ఓన్లీ ఆదాయ పత్రం.',
   },
   bn: {
     language: 'প্রথমে আপনার ভাষা বেছে নিন। স্পিকার বোতামে চাপ দিন।',
@@ -573,19 +595,25 @@ export const STEP_VOICE_GUIDES: Record<
     finance: 'এটা আপনার ডিজিটাল মজুরি খাতা। নগদ, ইউপিআই আর বাকি টাকা এখানে দেখুন।',
     helper: 'এটা সাহায্য ডেস্ক। এখানে অভিযোগ চিঠি শুনতে পারবেন।',
     keypad: 'কিপ্যাড ফোনে ১ চাপলে হ্যাঁ, ২ চাপলে না।',
+    lab: 'ব্যাক-ট্রান্সলেশন ড্রিফট ল্যাব। ২০টি নমুনা চুক্তি পরীক্ষা করুন।',
+    impact: 'বর্তমান রুমের ইভেন্ট ও খরচ হিসাব।',
+    statement: 'ফোন নম্বর ছাড়া রিড-অনলি আয়ের বিবরণী।',
   },
   en: {
     language: 'First choose your language. Tap any speaker icon to listen.',
     deal: 'Tap a big microphone button to speak the deal, or use the sample deal.',
     terms: 'Tap any speaker icon to hear each field read aloud.',
-    readback: 'Listen to the terms in your language and tap Haan or Nahi.',
+    readback: 'Listen to the terms in your language and tap Yes or No.',
     verify: 'Speak the 4-digit code shown on screen aloud.',
     seal: 'This is your sealed evidence card. Tap any speaker to listen.',
-    checkin: 'Listen to the daily or weekly question and tap Haan or Nahi.',
+    checkin: 'Listen to the daily or weekly question and tap Yes or No.',
     dispute: 'If you were not paid, press the red button to replay your terms.',
     finance: 'Your digital wage ledger and financial record dashboard. Review cash, UPI, advances, and verified earnings proof.',
     helper: 'Helper desk. Tap speaker buttons to hear case notes or the complaint letter.',
-    keypad: 'Button phone simulator. Press 1 for Haan, 2 for Nahi, 9 to repeat.',
+    keypad: 'Button phone simulator. Press 1 for Yes/Sari, 2 for No/Thappu, 9 to repeat.',
+    lab: 'Back-Translation Drift Lab across 20 Tamil, Hindi, and English sample deals.',
+    impact: 'Room impact metrics from the server event log and editable unit cost assumptions.',
+    statement: 'Read-only earnings statement shared with explicit worker consent.',
   },
 };
 
@@ -760,24 +788,24 @@ export const WALKTHROUGH_SLIDES: WalkthroughSlide[] = [
     targetStep: 'readback',
     title: {
       hi: '2. Apni Bhasha Mein Sunein aur Haan Bolein',
-      ta: '2. Ungal Mozhiyil Kettu Aamaam Sollungal',
+      ta: '2. Ungal Mozhiyil Kettu Sari Sollungal',
       te: '2. Mee Bhashalo Vini Avunu Cheppandi',
       bn: '2. Nijer Bhashay Shune Hyan Bolun',
-      en: '2. Listen & Say Haan',
+      en: '2. Listen & Confirm',
     },
     summary: {
       hi: 'Zubaan 20 second se kam mein sab shartein dono ko unki bhasha mein sunata hai. Dono ki Haan zaroori hai.',
-      ta: 'Zubaan 20 vinaadikkul iruvarukkum avargal mozhiyil padiththu kaattum. Iruvarum Aamaam solla vendum.',
+      ta: 'Zubaan 20 vinaadikkul iruvarukkum avargal mozhiyil padiththu kaattum. Iruvarum Sari solla vendum.',
       te: 'Zubaan 20 secondlalo iddariki vaari bhashalo chadivi vinipistundi. Iddaru Avunu cheppali.',
       bn: 'Zubaan 20 second-er kom somoye dujonke tader bhashay shonabe. Dujoner Hyan dorkar.',
-      en: 'Zubaan reads all terms back in under 20 seconds in each person’s language. Both must say Haan.',
+      en: 'Zubaan reads all terms back in under 20 seconds in each person’s language. Both must confirm.',
     },
     spoken: {
       hi: 'दूसरा कदम: ज़ुबान आपके समझौते को आपकी ही भाषा में वापस सुनाता है। अगर दोनों हाँ बोलें तभी आगे बढ़ता है। अगर एक भी नहीं कहे तो रिकॉर्ड तुरंत रद्द हो जाता है।',
-      ta: 'இரண்டாம் படி: ஜுபான் உங்கள் மொழியில் ஒப்பந்தத்தைத் திரும்பப் படித்துக் காட்டும். இருவரும் ஆமாம் சொன்னால் மட்டுமே பதிவு ஆகும்.',
+      ta: 'இரண்டாம் படி: ஜுபான் உங்கள் மொழியில் ஒப்பந்தத்தைத் திரும்பப் படித்துக் காட்டும். இருவரும் சரி சொன்னால் மட்டுமே பதிவு ஆகும்.',
       te: 'రెండవ అడుగు: జుబాన్ మీ భాషలో ఒప్పందం మళ్ళీ వినిపిస్తుంది. ఇద్దరూ అవును చెప్తేనే రికార్డు ముందుకు వెళ్తుంది.',
       bn: 'দ্বিতীয় ধাপ: জুবান আপনার ভাষায় সব শর্ত ফিরিয়ে শোনাবে। দুজনেই হ্যাঁ বললে তবেই এগিয়ে যাবে।',
-      en: 'Step two: Zubaan reads every term back to each person in their own language in under 20 seconds. Both must say Haan.',
+      en: 'Step two: Zubaan reads every term back to each person in their own language in under 20 seconds. Both must confirm.',
     },
   },
   {
@@ -817,17 +845,17 @@ export const WALKTHROUGH_SLIDES: WalkthroughSlide[] = [
     },
     summary: {
       hi: 'Har din Zubaan bolkar poochta hai: aaj kaam hua? hafta mila? Bas Haan ya Nahi dabayein.',
-      ta: 'Thinamum velai nadanthatha, panam kidaithatha ena ketkum. Aamaam allathu Illai azhuthungal.',
+      ta: 'Thinamum velai nadanthatha, panam kidaithatha ena ketkum. Sari allathu Thappu azhuthungal.',
       te: 'Prati roju pani jariginda, dabbu vachinda ani adugutundi. Avunu leda Kaadu nokkandi.',
       bn: 'Protidin bolbe aaj kaaj hoyeche ki, taka peyechen ki. Sudhu Hyan ba Na-te chap din.',
-      en: 'Simple spoken daily and weekly prompts ask if work happened and wages were paid—just tap Haan or Nahi.',
+      en: 'Simple spoken daily and weekly prompts ask if work happened and wages were paid—just tap Yes or No.',
     },
     spoken: {
       hi: 'चौथा कदम: रोज़ाना और हफ्तेवार हिसाब। ज़ुबान पूछता है कि आज काम हुआ और हफ्ता मिला। आपको बस हरा हाँ या लाल नहीं दबाना है।',
-      ta: 'நான்காம் படி: தினமும் வேலை மற்றும் வார சம்பளம் கணக்கு. பச்சை ஆமாம் அல்லது சிவப்பு இல்லை அழுத்துங்கள்.',
+      ta: 'நான்காம் படி: தினமும் வேலை மற்றும் வார சம்பளம் கணக்கு. பச்சை சரி அல்லது சிவப்பு தவறு அழுத்துங்கள்.',
       te: 'నాలుగవ అడుగు: ప్రతి రోజు పని మరియు వారం డబ్బు లెక్కలు. పచ్చని అవును లేదా ఎరుపు కాదు నొక్కండి.',
       bn: 'চতুর্থ ধাপ: প্রতিদিনের কাজ আর সপ্তাহের টাকার হিসাব। শুধু সবুজ হ্যাঁ বা লাল না-তে চাপ দিন।',
-      en: 'Step four: Daily and weekly check-ins speak simple questions aloud. Just press green Haan or red Nahi.',
+      en: 'Step four: Daily and weekly check-ins speak simple questions aloud. Just press green Yes or red No.',
     },
   },
   {

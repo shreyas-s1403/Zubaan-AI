@@ -20,6 +20,7 @@ import {
   ReadBackState,
 } from '../types';
 import { speakText, startSpeechRecognition, stopSpeaking } from '../utils/speech';
+import { checkDealDrift } from '../utils/backTranslation';
 import { AnimatedCheckmark } from './AnimatedCheckmark';
 import { SpeakButton } from './SpeakButton';
 import { TermsCardGrid } from './TermsCardGrid';
@@ -34,6 +35,7 @@ interface ReadBackStepProps {
   onUpdateReadBack: (next: ReadBackState) => void;
   onBackToTerms: () => void;
   onNext: () => void;
+  onDriftCaught?: () => void;
 }
 
 const HIGHLIGHT_SEQUENCE: (keyof AgreementTerms)[] = [
@@ -56,7 +58,9 @@ export function ReadBackStep({
   onUpdateReadBack,
   onBackToTerms,
   onNext,
+  onDriftCaught,
 }: ReadBackStepProps) {
+  const [driftTestPerMonth, setDriftTestPerMonth] = useState(false);
   const [activeTurn, setActiveTurn] = useState<PartyRole>(
     readBack.workerConfirmed === true ? 'employer' : 'worker'
   );
@@ -341,13 +345,19 @@ export function ReadBackStep({
               >
                 <Mic className="w-5 h-5" />
                 <span>
-                  {listeningRole === activeTurn ? 'Listening...' : 'Speak Haan/Nahi'}
+                  {listeningRole === activeTurn
+                    ? activeLang === 'ta'
+                      ? 'கேட்கிறது...'
+                      : 'Listening...'
+                    : activeLang === 'ta'
+                    ? `${LANGUAGES[activeLang].haanWord} / ${LANGUAGES[activeLang].nahiWord} சொல்லுங்கள்`
+                    : `Speak ${LANGUAGES[activeLang].haanWord}/${LANGUAGES[activeLang].nahiWord}`}
                 </span>
               </button>
             </div>
           </div>
 
-          {/* Giant Haan / Nahi Touch Buttons */}
+          {/* Giant Localized Confirmation Touch Buttons */}
           <div className="grid grid-cols-2 gap-4">
             <button
               type="button"
@@ -356,10 +366,13 @@ export function ReadBackStep({
             >
               <div className="flex items-center gap-2">
                 <Check className="w-7 h-7 stroke-[3]" />
-                <span>Haan</span>
+                <span>{LANGUAGES[activeLang].haanWord}</span>
               </div>
               <span className="text-xs font-semibold text-emerald-100">
-                {LANGUAGES[activeLang].haanWord} · Agree
+                {LANGUAGES[activeLang].haanNativeWord !== LANGUAGES[activeLang].haanWord
+                  ? `${LANGUAGES[activeLang].haanNativeWord} · `
+                  : ''}
+                {activeLang === 'ta' ? 'சம்மதம் (Agree)' : 'Agree'}
               </span>
             </button>
 
@@ -370,15 +383,63 @@ export function ReadBackStep({
             >
               <div className="flex items-center gap-2">
                 <X className="w-7 h-7 stroke-[3]" />
-                <span>Nahi</span>
+                <span>{LANGUAGES[activeLang].nahiWord}</span>
               </div>
               <span className="text-xs font-semibold text-red-100">
-                {LANGUAGES[activeLang].nahiWord} · Disagree
+                {LANGUAGES[activeLang].nahiNativeWord !== LANGUAGES[activeLang].nahiWord
+                  ? `${LANGUAGES[activeLang].nahiNativeWord} · `
+                  : ''}
+                {activeLang === 'ta' ? 'மறுப்பு (Disagree)' : 'Disagree'}
               </span>
             </button>
           </div>
         </section>
       )}
+
+      {/* Back-Translation Safety Check */}
+      {(() => {
+        const wScript = buildReadBackScript(workerLang, terms);
+        const eScriptRaw = buildReadBackScript(employerLang, terms);
+        const eScriptToCheck = driftTestPerMonth
+          ? eScriptRaw.replace(/per day|रोज़|நாள் ஒன்றுக்கு|రోజుకు|দিনে/i, 'per month')
+          : eScriptRaw;
+        const driftFindings = checkDealDrift(wScript, eScriptToCheck);
+        return (
+          <div
+            className={`rounded-2xl border p-3.5 text-xs space-y-2 ${
+              driftFindings.length > 0
+                ? 'border-red-300 bg-red-50 text-red-900'
+                : 'border-emerald-200 bg-emerald-50/70 text-emerald-950'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-extrabold">
+                {driftFindings.length > 0
+                  ? `Back-Translation Check Caught Drift (${driftFindings.length})`
+                  : 'Back-Translation Check: Worker & Employer scripts match (rate, days, advance, payday).'}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !driftTestPerMonth;
+                  setDriftTestPerMonth(next);
+                  if (next) onDriftCaught?.();
+                }}
+                className="underline font-bold"
+              >
+                {driftTestPerMonth
+                  ? 'Reset per-month simulation'
+                  : 'Simulate per_day -> per_month drift'}
+              </button>
+            </div>
+            {driftFindings.map((f, idx) => (
+              <div key={idx} className="font-semibold">
+                • {f.reason}
+              </div>
+            ))}
+          </div>
+        );
+      })()}
 
       {/* Terms Card on Screen During Read-Back */}
       <TermsCardGrid
@@ -395,7 +456,11 @@ export function ReadBackStep({
           onClick={onNext}
           className="w-full min-h-[60px] rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white text-lg font-extrabold flex items-center justify-center gap-3 transition-colors"
         >
-          <span>Both Said Haan — Verify Code</span>
+          <span>
+            {workerLang === 'ta'
+              ? `இருவரும் ${LANGUAGES.ta.haanWord} (${LANGUAGES.ta.haanNativeWord}) என்றனர் — குறியீடு சரிபார்`
+              : `Both Said ${LANGUAGES[workerLang].haanWord} — Verify Code`}
+          </span>
           <ArrowRight className="w-6 h-6" />
         </button>
       )}

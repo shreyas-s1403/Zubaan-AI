@@ -42,6 +42,7 @@ interface FinancialHistoryTabProps {
   consentLogs: ConsentShareRecord[];
   onGrantConsent: (record: ConsentShareRecord) => void;
   onRevokeConsent: (id: string) => void;
+  onStatementGenerated?: () => void;
 }
 
 export function FinancialHistoryTab({
@@ -58,6 +59,7 @@ export function FinancialHistoryTab({
   consentLogs,
   onGrantConsent,
   onRevokeConsent,
+  onStatementGenerated,
 }: FinancialHistoryTabProps) {
   const copy = UI_COPY[workerLang] || UI_COPY.en;
   const [showConsentModal, setShowConsentModal] = useState(false);
@@ -159,6 +161,7 @@ export function FinancialHistoryTab({
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-');
     triggerPdfDownload(blob, `Zubaan-Earnings-Proof-${safeName}-${agreementId}.pdf`);
+    onStatementGenerated?.();
   };
 
   const handleConfirmShareConsent = (e: React.FormEvent) => {

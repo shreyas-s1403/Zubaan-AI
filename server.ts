@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import crypto from 'crypto';
 import express from 'express';
 import http from 'http';
 import path from 'path';
@@ -35,7 +36,7 @@ const navigateToScreenDeclaration: FunctionDeclaration = {
       screen: {
         type: Type.STRING,
         description:
-          'Target screen ID. Use: "language" (language selection / start), "deal" (speak option / speak deal / microphone recording), "terms" (terms and conditions / agreed terms / check terms), "readback" (read-back / Haan or Nahi confirmation), "verify" (4-digit code verification), "seal" (sealed evidence card / SHA-256 record), "checkin" (daily & weekly check-in tracker), "dispute" (dispute / I was not paid / settlement), "finance" (digital wage ledger / financial dashboard / cash or UPI records / PDF proof / discrepancy check), "helper" (legal-aid helper desk / complaint letter), "keypad" (feature-phone IVR & keypad simulator).',
+          'Target screen ID. Use: "language" (language selection / start), "deal" (speak option / speak deal / microphone recording), "terms" (terms and conditions / agreed terms / check terms), "readback" (read-back / Sari-Thappu or Haan-Nahi confirmation), "verify" (4-digit code verification), "seal" (sealed evidence card / SHA-256 record), "checkin" (daily & weekly check-in tracker), "dispute" (dispute / I was not paid / settlement), "finance" (digital wage ledger / financial dashboard / cash or UPI records / PDF proof / discrepancy check), "helper" (legal-aid helper desk / complaint letter), "keypad" (feature-phone IVR & keypad simulator).',
         enum: [
           'language',
           'deal',
@@ -244,6 +245,271 @@ async function startServer() {
     }
   });
 
+  // ------------------------------------------------------------------
+  // Room-scoped Server Event Log & Read-Only Lender Statement Links
+  // ------------------------------------------------------------------
+  const VALID_ROOM_ID = /^[a-zA-Z0-9_-]{1,64}$/;
+  const VALID_TOKEN = /^[a-zA-Z0-9_-]{24,64}$/;
+  const ALLOWED_EVENT_TYPES = new Set([
+    'agreement_created',
+    'confirmed_by_both',
+    'drift_caught',
+    'dispute_opened',
+    'dispute_resolved_by_replay',
+    'dispute_escalated',
+    'statement_generated',
+    'certificate_generated',
+    'lender_link_created',
+  ]);
+
+  interface ServerRoomEvent {
+    type: string;
+    timestamp: string;
+    agreementId: string;
+  }
+
+  interface ServerLenderStatement {
+    agreementId: string;
+    workerName: string;
+    employerName: string;
+    workType: string;
+    place: string;
+    periodLabel: string;
+    confirmedDays: number;
+    dailyRate: number;
+    totalEarned: number;
+    totalPaid: number;
+    remainingBalance: number;
+    verifiedStatus: string;
+    sha256Short: string;
+    purpose: string;
+    recipientLabel: string;
+    notice: string;
+  }
+
+  interface ServerLenderLink {
+    token: string;
+    roomId: string;
+    agreementId: string;
+    createdAt: string;
+    expiresAt: string;
+    expiresAtMs: number;
+    revoked: boolean;
+    viewCount: number;
+    statement: ServerLenderStatement;
+  }
+
+  const roomEventsStore = new Map<string, ServerRoomEvent[]>();
+  const lenderLinksStore = new Map<string, ServerLenderLink>();
+
+  const scrubSensitiveStrings = (value: unknown, maxLen = 120): string => {
+    const raw = typeof value === 'string' ? value.trim() : '';
+    return raw
+      .replace(/(?:\+?91[-\s]?)?[6-9]\d{9}/g, '[redacted-phone]')
+      .replace(/\b\d{4}\s?\d{4}\s?\d{4}\b/g, '[redacted-id]')
+      .replace(/\b[A-Z]{5}\d{4}[A-Z]\b/g, '[redacted-id]')
+      .slice(0, maxLen);
+  };
+
+  const appendRoomEvent = (
+    roomId: string,
+    type: string,
+    agreementId: string
+  ): ServerRoomEvent => {
+    const ev: ServerRoomEvent = {
+      type,
+      timestamp: new Date().toISOString(),
+      agreementId: scrubSensitiveStrings(agreementId, 64) || 'ZBN-ACTIVE',
+    };
+    const list = roomEventsStore.get(roomId) || [];
+    list.push(ev);
+    if (list.length > 500) list.shift();
+    roomEventsStore.set(roomId, list);
+    return ev;
+  };
+
+  app.get('/api/rooms/:roomId/events', (req, res) => {
+    const roomId = req.params.roomId;
+    if (!VALID_ROOM_ID.test(roomId)) {
+      res.status(400).json({ error: 'Invalid roomId.' });
+      return;
+    }
+    res.json({
+      roomId,
+      events: roomEventsStore.get(roomId) || [],
+    });
+  });
+
+  app.post('/api/rooms/:roomId/events', (req, res) => {
+    const roomId = req.params.roomId;
+    if (!VALID_ROOM_ID.test(roomId)) {
+      res.status(400).json({ error: 'Invalid roomId.' });
+      return;
+    }
+    const type = typeof req.body?.type === 'string' ? req.body.type.trim() : '';
+    const agreementId =
+      typeof req.body?.agreementId === 'string' ? req.body.agreementId.trim() : '';
+
+    if (!ALLOWED_EVENT_TYPES.has(type)) {
+      res.status(400).json({ error: 'Invalid event type.' });
+      return;
+    }
+    if (!agreementId) {
+      res.status(400).json({ error: 'agreementId is required.' });
+      return;
+    }
+
+    const event = appendRoomEvent(roomId, type, agreementId);
+    res.status(201).json({
+      ok: true,
+      roomId,
+      event,
+      events: roomEventsStore.get(roomId) || [],
+    });
+  });
+
+  app.post('/api/lender-links', (req, res) => {
+    const body = (req.body || {}) as Record<string, unknown>;
+    const roomId = typeof body.roomId === 'string' ? body.roomId.trim() : '';
+    const agreementId = scrubSensitiveStrings(body.agreementId, 64);
+    const consentTicked = body.consentTicked === true;
+
+    if (!VALID_ROOM_ID.test(roomId)) {
+      res.status(400).json({ error: 'Invalid roomId.' });
+      return;
+    }
+    if (!agreementId) {
+      res.status(400).json({ error: 'agreementId is required.' });
+      return;
+    }
+    if (!consentTicked) {
+      res.status(400).json({ error: 'Explicit worker consent is required.' });
+      return;
+    }
+
+    const token = crypto.randomBytes(24).toString('base64url'); // 32 unguessable chars
+    const createdAtMs = Date.now();
+    const expiresAtMs = createdAtMs + 7 * 24 * 60 * 60 * 1000;
+
+    const toSafeNum = (v: unknown): number => {
+      const n = Number(v);
+      return Number.isFinite(n) && n >= 0 ? Math.round(n) : 0;
+    };
+
+    const statement: ServerLenderStatement = {
+      agreementId,
+      workerName: scrubSensitiveStrings(body.workerName, 60) || 'Worker',
+      employerName: scrubSensitiveStrings(body.employerName, 60) || 'Employer',
+      workType: scrubSensitiveStrings(body.workType, 80) || 'Work Agreement',
+      place: scrubSensitiveStrings(body.place, 80) || 'Worksite',
+      periodLabel: scrubSensitiveStrings(body.periodLabel, 60) || 'Active Period',
+      confirmedDays: toSafeNum(body.confirmedDays),
+      dailyRate: toSafeNum(body.dailyRate),
+      totalEarned: toSafeNum(body.totalEarned),
+      totalPaid: toSafeNum(body.totalPaid),
+      remainingBalance: toSafeNum(body.remainingBalance),
+      verifiedStatus:
+        scrubSensitiveStrings(body.verifiedStatus, 60) || 'Confirmed Record',
+      sha256Short: scrubSensitiveStrings(body.sha256Short, 32) || 'Pending',
+      purpose:
+        scrubSensitiveStrings(body.purpose, 120) || 'Proof of wage earnings',
+      recipientLabel:
+        scrubSensitiveStrings(body.recipientLabel, 80) || 'Lender Review',
+      notice: 'No credit score. The lender decides.',
+    };
+
+    const record: ServerLenderLink = {
+      token,
+      roomId,
+      agreementId,
+      createdAt: new Date(createdAtMs).toISOString(),
+      expiresAt: new Date(expiresAtMs).toISOString(),
+      expiresAtMs,
+      revoked: false,
+      viewCount: 0,
+      statement,
+    };
+
+    lenderLinksStore.set(token, record);
+    const event = appendRoomEvent(roomId, 'lender_link_created', agreementId);
+
+    res.status(201).json({
+      token: record.token,
+      roomId: record.roomId,
+      agreementId: record.agreementId,
+      createdAt: record.createdAt,
+      expiresAt: record.expiresAt,
+      revoked: record.revoked,
+      viewCount: record.viewCount,
+      statement: record.statement,
+      event,
+    });
+  });
+
+  app.get('/api/lender-links/room/:roomId', (req, res) => {
+    const roomId = req.params.roomId;
+    if (!VALID_ROOM_ID.test(roomId)) {
+      res.status(400).json({ error: 'Invalid roomId.' });
+      return;
+    }
+    const items = Array.from(lenderLinksStore.values())
+      .filter((item) => item.roomId === roomId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map(({ expiresAtMs: _ignore, ...rest }) => rest);
+    res.json({ roomId, links: items });
+  });
+
+  app.get('/api/lender-links/:token', (req, res) => {
+    const token = req.params.token;
+    if (!VALID_TOKEN.test(token)) {
+      res.status(400).json({ error: 'Invalid link token.' });
+      return;
+    }
+    const record = lenderLinksStore.get(token);
+    if (!record) {
+      res.status(404).json({ error: 'Statement link not found.' });
+      return;
+    }
+    if (record.revoked) {
+      res.status(410).json({ error: 'This statement link was revoked by the worker.', revoked: true });
+      return;
+    }
+    if (Date.now() > record.expiresAtMs) {
+      res.status(410).json({ error: 'This statement link has expired (7-day limit).', expired: true });
+      return;
+    }
+
+    record.viewCount += 1;
+    res.json({
+      token: record.token,
+      agreementId: record.agreementId,
+      createdAt: record.createdAt,
+      expiresAt: record.expiresAt,
+      revoked: record.revoked,
+      viewCount: record.viewCount,
+      statement: record.statement,
+    });
+  });
+
+  app.post('/api/lender-links/:token/revoke', (req, res) => {
+    const token = req.params.token;
+    if (!VALID_TOKEN.test(token)) {
+      res.status(400).json({ error: 'Invalid link token.' });
+      return;
+    }
+    const record = lenderLinksStore.get(token);
+    if (!record) {
+      res.status(404).json({ error: 'Statement link not found.' });
+      return;
+    }
+    record.revoked = true;
+    res.json({
+      ok: true,
+      token: record.token,
+      revoked: true,
+    });
+  });
+
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
@@ -276,8 +542,8 @@ async function startServer() {
     }
 
     const reqUrl = new URL(req.url || '/api/live', `http://localhost:${PORT}`);
-    const langCode = reqUrl.searchParams.get('lang') || 'en';
-    const langLabel = LANGUAGE_NAMES[langCode] || LANGUAGE_NAMES.en;
+    const langCode = reqUrl.searchParams.get('lang') || 'ta';
+    const langLabel = LANGUAGE_NAMES[langCode] || LANGUAGE_NAMES.ta;
 
     const ai = new GoogleGenAI({
       apiKey,
@@ -329,7 +595,7 @@ async function startServer() {
           systemInstruction: `You are Zubaan's warm, single-voice navigator for workers and employers in India.
 Speak primarily in ${langLabel}, using short, simple, everyday words suitable for people with low literacy.
 Your job:
-1. Explain Zubaan's features clearly when asked (speaking the deal, 20-second read-back with Haan/Nahi, 4-digit verification & sealed evidence card, daily/weekly check-ins, dispute settlement & legal-aid helper desk, and button-phone keypad mode).
+1. Explain Zubaan's features clearly when asked (speaking the deal, 20-second read-back with localized confirmation like Sari/Thappu in Tamil or Haan/Nahi in Hindi, 4-digit verification & sealed evidence card, daily/weekly check-ins, dispute settlement & legal-aid helper desk, and button-phone keypad mode).
 2. Whenever the user asks to open or go to any page or option—such as "I want to open speak option", "open terms and conditions", "open readback", "open check-in", "open dispute", "open helper view", or "open keypad mode"—IMMEDIATELY call the navigateToScreen tool with the matching screen ID, and then briefly confirm in 1 short sentence that you opened it.
 3. Whenever the user states ANY work deal details (number of days, daily pay rate, work timings/hours like "flexible 10 to 6, 6 hours/day", location/place like "State Bank Colony, Indira Nagar", work type, advance, or payday), ALWAYS call updateDealTerms IMMEDIATELY with every detail extracted (and set openTermsScreen: true unless they asked to stay elsewhere) BEFORE replying aloud. Never say you noted the terms without calling updateDealTerms.
 4. After calling updateDealTerms, inspect the missingFields returned in the tool response. If any field in missingFields remains, briefly confirm the update and ask clearly for ONLY ONE missing field in your voice (for example, type of work, advance amount, or payday). Keep your reply short and calm because you are the only voice speaking to the user.

@@ -244,7 +244,7 @@ export function SealStep({
                 </div>
                 <div className="flex items-center gap-1.5 text-sm font-extrabold text-emerald-800">
                   <ShieldCheck className="w-5 h-5" />
-                  <span>Haan + Code</span>
+                  <span>{LANGUAGES[workerLang].haanWord} + Code</span>
                 </div>
               </div>
 
@@ -259,7 +259,7 @@ export function SealStep({
                 </div>
                 <div className="flex items-center gap-1.5 text-sm font-extrabold text-emerald-800">
                   <ShieldCheck className="w-5 h-5" />
-                  <span>Haan + Code</span>
+                  <span>{LANGUAGES[employerLang].haanWord} + Code</span>
                 </div>
               </div>
             </div>

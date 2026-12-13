@@ -114,9 +114,9 @@ export const UI_COPY: Record<LanguageCode, UiCopy> = {
           'ஒவ்வொரு பெட்டியையும் தொட்டுக் கேளுங்கள் அல்லது விடுபட்ட விவரத்தைச் சொல்லுங்கள்.',
       },
       readback: {
-        title: '4. திரும்பப் படித்தல் & சம்மதம் (Read-Back & Aamaam)',
+        title: '4. திரும்பப் படித்தல் & சரி/தவறு (Read-Back & Sari)',
         subtitle:
-          'இருவரும் தங்கள் மொழியில் கேட்டு ஆமாம் அல்லது இல்லை சொல்லுங்கள்.',
+          'இருவரும் தங்கள் மொழியில் கேட்டு சரி அல்லது தவறு சொல்லுங்கள்.',
       },
       verify: {
         title: '5. 4 இலக்க குரல் சரிபார்ப்பு (Voice Code Check)',
@@ -129,7 +129,7 @@ export const UI_COPY: Record<LanguageCode, UiCopy> = {
       },
       checkin: {
         title: '7. தினசரி & வாராந்திர கணக்கு (Check-In)',
-        subtitle: 'வேலை நடந்ததா, கூலி கிடைத்ததா என்பதை ஆமாம் / இல்லை என அழுத்துங்கள்.',
+        subtitle: 'வேலை நடந்ததா, கூலி கிடைத்ததா என்பதை சரி / தவறு என அழுத்துங்கள்.',
       },
       dispute: {
         title: '8. கூலி நிலுவை & தீர்வு (Dispute & Settlement)',
@@ -148,6 +148,18 @@ export const UI_COPY: Record<LanguageCode, UiCopy> = {
       keypad: {
         title: 'கீபேட் போன் IVR சிமுலேஷன்',
         subtitle: 'தமிழ், ஆங்கிலம், இந்தி கட்டணமில்லா குரல் மெனு.',
+      },
+      lab: {
+        title: 'பின்-மொழிபெயர்ப்பு பிழை சோதனை (/lab)',
+        subtitle: '20 மாதிரி ஒப்பந்தங்களில் மொழிபெயர்ப்பு பிழைகளைக் கண்டறியவும்.',
+      },
+      impact: {
+        title: 'அறை தாக்கம் & செலவு கணக்கு (/impact)',
+        subtitle: 'தற்போதைய அறையின் நிகழ்வுகள் மற்றும் செலவு அனுமானங்கள்.',
+      },
+      statement: {
+        title: 'கடன் வழங்குநர் வருமானச் சான்று',
+        subtitle: 'தொழிலாளர் சம்மதத்துடன் பகிரப்பட்ட read-only சான்று.',
       },
     },
     finTech: {
@@ -242,8 +254,8 @@ export const UI_COPY: Record<LanguageCode, UiCopy> = {
           'Review the icons below and answer any short spoken question.',
       },
       readback: {
-        title: '4. Read-Back & Haan',
-        subtitle: 'Both listen in their own language and say Haan or Nahi.',
+        title: '4. Read-Back & Confirm',
+        subtitle: 'Both listen in their own language and say Yes or No (Sari/Thappu in Tamil).',
       },
       verify: {
         title: '5. Voice Code Check',
@@ -255,7 +267,7 @@ export const UI_COPY: Record<LanguageCode, UiCopy> = {
       },
       checkin: {
         title: '7. Daily & Weekly Check-In',
-        subtitle: 'Tap Haan or Nahi for work days and payments.',
+        subtitle: 'Tap Yes or No for work days and payments.',
       },
       dispute: {
         title: '8. Dispute & Settlement',
@@ -274,6 +286,18 @@ export const UI_COPY: Record<LanguageCode, UiCopy> = {
       keypad: {
         title: 'Feature-Phone IVR Mode',
         subtitle: 'Toll-free multilingual IVR & DTMF confirmation simulator.',
+      },
+      lab: {
+        title: 'Back-Translation Drift Lab (/lab)',
+        subtitle: 'Run deterministic drift checks across 20 sample deals.',
+      },
+      impact: {
+        title: 'Room Impact & Unit Economics (/impact)',
+        subtitle: 'Metrics from this room’s event log plus editable assumptions.',
+      },
+      statement: {
+        title: 'Read-Only Earnings Statement',
+        subtitle: 'Consent-shared statement excluding phone numbers and IDs.',
       },
     },
     finTech: {
@@ -396,6 +420,18 @@ export const UI_COPY: Record<LanguageCode, UiCopy> = {
         title: 'कीपैड फ़ोन IVR सिमुलेशन',
         subtitle: 'टोल-फ्री बहुभाषी वॉयस मेनू।',
       },
+      lab: {
+        title: 'बैक-ट्रांसलेशन ड्रिफ्ट लैब (/lab)',
+        subtitle: '20 नमूना सौदों पर अनुवाद त्रुटि जांच चलाएं।',
+      },
+      impact: {
+        title: 'रूम इम्पैक्ट और लागत गणना (/impact)',
+        subtitle: 'वर्तमान रूम के इवेंट लॉग से लाइव आंकड़े और लागत अनुमान।',
+      },
+      statement: {
+        title: 'रीड-ओनली कमाई स्टेटमेंट',
+        subtitle: 'बिना फ़ोन नंबर और आईडी के सहमति-साझा स्टेटमेंट।',
+      },
     },
     finTech: {
       hubTitle: 'डिजिटल मजदूरी खाता और वित्तीय रिकॉर्ड हब',
@@ -516,6 +552,18 @@ export const UI_COPY: Record<LanguageCode, UiCopy> = {
         title: 'కీప్యాడ్ ఫోన్ IVR మోడ్',
         subtitle: 'బహుభాషా టోల్-ఫ్రీ వాయిస్ మెనూ.',
       },
+      lab: {
+        title: 'బ్యాక్-ట్రాన్స్‌లేషన్ డ్రిఫ్ట్ ల్యాబ్ (/lab)',
+        subtitle: '20 నమూనా ఒప్పందాలపై అనువాద లోపాలను తనిఖీ చేయండి.',
+      },
+      impact: {
+        title: 'రూమ్ ఇంపాక్ట్ & ఖర్చుల గణన (/impact)',
+        subtitle: 'ప్రస్తుత రూమ్ ఈవెంట్ లాగ్ ఆధారిత మెట్రిక్స్.',
+      },
+      statement: {
+        title: 'రీడ్-ఓన్లీ ఆదాయ పత్రం',
+        subtitle: 'ఫోన్ నంబర్లు మరియు ఐడీలు లేకుండా సమ్మతితో పంచిన పత్రం.',
+      },
     },
     finTech: {
       hubTitle: 'డిజిటల్ కూలి ఖాతా & ఆర్థిక రికార్డు కేంద్రం',
@@ -635,6 +683,18 @@ export const UI_COPY: Record<LanguageCode, UiCopy> = {
         title: 'কিপ্যাড ফোন IVR মোড',
         subtitle: 'টোল-ফ্রি বহুভাষী ভয়েস মেনু।',
       },
+      lab: {
+        title: 'ব্যাক-ট্রান্সলেশন ড্রিফট ল্যাব (/lab)',
+        subtitle: '২০টি নমুনা চুক্তিতে অনুবাদ ত্রুটি যাচাই করুন।',
+      },
+      impact: {
+        title: 'রুম ইমপ্যাক্ট ও খরচ হিসাব (/impact)',
+        subtitle: 'বর্তমান রুমের ইভেন্ট লগ থেকে সরাসরি মেট্রিক্স।',
+      },
+      statement: {
+        title: 'রিড-অনলি আয়ের বিবরণী',
+        subtitle: 'ফোন নম্বর ও আইডি বাদে সম্মতিতে শেয়ার করা বিবরণী।',
+      },
     },
     finTech: {
       hubTitle: 'ডিজিটাল মজুরি খাতা ও আর্থিক নথি কেন্দ্র',
@@ -703,7 +763,7 @@ export function localizePromptSpeech(
       verify_blocked: 'குரல் முந்தைய பதிவுடன் பொருந்தவில்லை. முத்திரையிடுவது தடுக்கப்பட்டது.',
       seal_doc_optional: 'விருப்பப் படி: வலுவான உறுதிப்பாட்டிற்கு அடையாள அட்டை அல்லது ரசீது சேர்க்கவும்.',
       seal_disclaimer: 'இது ஒப்புக்கொண்டதற்கான ஆதாரம் மட்டுமே; நீதிமன்றத் தீர்ப்பு அல்ல.',
-      cash_rules: 'ஒப்பந்ததாரர் ரொக்கம் அல்லது யுபிஐ தொகையைப் பதிவிடுவார். தொழிலாளர் ஆமாம் என உறுதிப்படுத்திய பின்னரே கணக்கில் சேரும்.',
+      cash_rules: 'ஒப்பந்ததாரர் ரொக்கம் அல்லது யுபிஐ தொகையைப் பதிவிடுவார். தொழிலாளர் சரி என உறுதிப்படுத்திய பின்னரே கணக்கில் சேரும்.',
       history_intro: 'உங்கள் வருமான PDF சான்றைப் பதிவிறக்கவும் அல்லது வெளிப்படையான அனுமதியுடன் மட்டும் பகிரவும்.',
       ivr_intro: 'கீபேட் போன் கட்டணமில்லா IVR சிமுலேஷன். தமிழ், ஆங்கிலம் அல்லது இந்தி தேர்வு செய்து 4 இலக்க எண்ணை அழுத்தி 1 மூலம் சம்மதிக்கவும்.',
     },

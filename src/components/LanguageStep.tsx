@@ -1,10 +1,27 @@
-import { ArrowRight, HardHat, History, Trash2, UserCheck, Volume2 } from 'lucide-react';
+import {
+  ArrowRight,
+  Award,
+  FlaskConical,
+  GitBranch,
+  HardHat,
+  History,
+  Landmark,
+  Link2,
+  Scale,
+  ShieldPlus,
+  Sparkles,
+  Trash2,
+  TrendingUp,
+  UserCheck,
+  Volume2,
+} from 'lucide-react';
 import { useState } from 'react';
 import { UI_COPY, localizePromptSpeech } from '../data/i18n';
 import { LANGUAGE_LIST, LANGUAGES, SAMPLE_SCENARIOS } from '../data/samples';
-import { LanguageCode, SampleScenario } from '../types';
+import { LanguageCode, SampleScenario, StepId } from '../types';
 import { StoredAgreementRecord } from '../utils/db';
 import { speakText } from '../utils/speech';
+import type { FinanceTabId } from './FinanceHub';
 import { SpeakButton } from './SpeakButton';
 
 interface LanguageStepProps {
@@ -18,10 +35,67 @@ interface LanguageStepProps {
   onChangeEmployerLang: (lang: LanguageCode) => void;
   onChangeNames: (worker: string, employer: string) => void;
   onLoadScenario: (scenario: SampleScenario) => void;
+  onLoadExtendedPaydayDemo: () => void;
+  onOpenFinanceTab: (tab: FinanceTabId) => void;
+  onNavigateStep: (step: StepId) => void;
   onLoadSaved: (record: StoredAgreementRecord) => void;
   onDeleteSaved: (agreementId: string) => void;
   onNext: () => void;
 }
+
+const HOME_HUB_LABELS = {
+  en: {
+    heading: 'Finance Layer, Evidence Lab & Dispute Tools',
+    subheading: 'Direct mobile-first shortcuts to every finance and evidence screen.',
+    demoCardTitle: 'Load Demo: Payday Dispute (₹3,800 due vs ₹2,600) + Mock-Bank + 90d Cert + Drift',
+    demoCardDesc:
+      'Loads ₹800/day × 6 days − ₹1,000 advance, catches per_day vs per_month drift, opens Payday ₹3,800 UPI & 90-day certificate.',
+    links: [
+      { id: 'payday', title: 'Payday & Mock-Bank', icon: Landmark },
+      { id: 'certificate', title: 'Work-Days Certificate', icon: Award },
+      { id: 'cover', title: 'Cover Readiness', icon: ShieldPlus },
+      { id: 'lender', title: 'Share with Lender', icon: Link2 },
+      { id: 'ecosystem', title: 'Financial Ecosystem', icon: GitBranch },
+      { id: 'lab', title: 'Drift Lab (/lab)', icon: FlaskConical },
+      { id: 'impact', title: 'Room Impact (/impact)', icon: TrendingUp },
+      { id: 'dispute', title: 'Dispute & Replay (/dispute)', icon: Scale },
+    ],
+  },
+  ta: {
+    heading: 'நிதி அடுக்கு, மொழிபெயர்ப்பு சோதனை & புகார் கருவிகள்',
+    subheading: 'அனைத்து புதிய நிதி மற்றும் ஆதாரத் திரைகளுக்கான நேரடி இணைப்புகள்.',
+    demoCardTitle: 'Load Demo: சம்பளத் தகராறு (₹3,800 vs ₹2,600) + வங்கி + 90-நாள் சான்றிதழ் + Drift',
+    demoCardDesc:
+      'நாள் ₹800 × 6 − ₹1,000 முன்பணம் (₹3,800), per_day vs per_month பிழை மற்றும் ₹3,800 UPI டெமோவை ஏற்றவும்.',
+    links: [
+      { id: 'payday', title: 'சம்பள நாள் & வங்கி', icon: Landmark },
+      { id: 'certificate', title: 'வேலை நாட்கள் சான்றிதழ்', icon: Award },
+      { id: 'cover', title: 'காப்பீட்டுத் தயார்நிலை', icon: ShieldPlus },
+      { id: 'lender', title: 'கடன் பகிர்வு இணைப்பு', icon: Link2 },
+      { id: 'ecosystem', title: 'நிதிச் சூழல் சங்கிலி', icon: GitBranch },
+      { id: 'lab', title: 'Drift Lab (/lab)', icon: FlaskConical },
+      { id: 'impact', title: 'அறை தாக்கம் (/impact)', icon: TrendingUp },
+      { id: 'dispute', title: 'புகார் & மீள்ஒலி (/dispute)', icon: Scale },
+    ],
+  },
+  hi: {
+    heading: 'फाइनेंस लेयर, ड्रिफ्ट लैब और विवाद उपकरण',
+    subheading: 'सभी नए वित्तीय और प्रमाण स्क्रीन के लिए सीधे मोबाइल-फर्स्ट लिंक।',
+    demoCardTitle: 'Load Demo: पे-डे विवाद (₹3,800 बनाम ₹2,600) + बैंक + 90-दिन प्रमाणपत्र',
+    demoCardDesc:
+      '₹800/दिन × 6 दिन − ₹1,000 एडवांस (₹3,800 देय), per_day बनाम per_month जांच और ₹3,800 UPI डेमो लोड करें।',
+    links: [
+      { id: 'payday', title: 'पे-डे और सिम्युलेटेड बैंक', icon: Landmark },
+      { id: 'certificate', title: 'कार्य-दिवस प्रमाणपत्र', icon: Award },
+      { id: 'cover', title: 'बीमा तैयारी जांच', icon: ShieldPlus },
+      { id: 'lender', title: 'ऋणदाता लिंक साझा करें', icon: Link2 },
+      { id: 'ecosystem', title: 'वित्तीय पारिस्थितिकी', icon: GitBranch },
+      { id: 'lab', title: 'ड्रिफ्ट लैब (/lab)', icon: FlaskConical },
+      { id: 'impact', title: 'रूम इम्पैक्ट (/impact)', icon: TrendingUp },
+      { id: 'dispute', title: 'विवाद और रीप्ले (/dispute)', icon: Scale },
+    ],
+  },
+};
 
 export function LanguageStep({
   workerName,
@@ -34,12 +108,21 @@ export function LanguageStep({
   onChangeEmployerLang,
   onChangeNames,
   onLoadScenario,
+  onLoadExtendedPaydayDemo,
+  onOpenFinanceTab,
+  onNavigateStep,
   onLoadSaved,
   onDeleteSaved,
   onNext,
 }: LanguageStepProps) {
   const [speakingCard, setSpeakingCard] = useState<string | null>(null);
-  const copy = UI_COPY[workerLang] || UI_COPY.en;
+  const copy = UI_COPY[workerLang] || UI_COPY.ta;
+  const hubLabels =
+    workerLang === 'ta'
+      ? HOME_HUB_LABELS.ta
+      : workerLang === 'hi'
+      ? HOME_HUB_LABELS.hi
+      : HOME_HUB_LABELS.en;
 
   const playGreeting = (role: 'worker' | 'employer', code: LanguageCode) => {
     const key = `${role}-${code}`;
@@ -51,9 +134,70 @@ export function LanguageStep({
 
   return (
     <div className="space-y-6">
+      {/* Direct Finance, Evidence & Tool Links on Home Screen */}
+      <section className="rounded-2xl border border-stone-200/90 bg-white p-5 sm:p-6 shadow-[0_1px_3px_rgba(0,0,0,0.03)] space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-extrabold text-stone-900">
+              {hubLabels.heading}
+            </h2>
+            <p className="text-xs text-stone-600 mt-0.5">{hubLabels.subheading}</p>
+          </div>
+          <SpeakButton
+            text={`${hubLabels.heading}. ${hubLabels.subheading}`}
+            lang={workerLang}
+            variant="pill"
+            ariaLabel="Read finance and evidence links aloud"
+          />
+        </div>
+
+        {/* Highlighted Extended Demo Action */}
+        <button
+          type="button"
+          onClick={onLoadExtendedPaydayDemo}
+          className="w-full rounded-xl border border-amber-400/90 bg-amber-50/90 hover:bg-amber-100/90 px-4 py-3.5 text-left flex items-center justify-between gap-4 transition-colors"
+        >
+          <div className="space-y-0.5 min-w-0">
+            <div className="flex items-center gap-2 text-sm font-extrabold text-stone-900">
+              <Sparkles className="w-4 h-4 text-amber-700 shrink-0" />
+              <span className="truncate">{hubLabels.demoCardTitle}</span>
+            </div>
+            <p className="text-xs text-stone-700 line-clamp-1">{hubLabels.demoCardDesc}</p>
+          </div>
+          <ArrowRight className="w-4 h-4 text-amber-800 shrink-0" />
+        </button>
+
+        {/* Quick Access Grid */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          {hubLabels.links.map((item) => {
+            const Icon = item.icon;
+            const handleClick = () => {
+              if (item.id === 'lab' || item.id === 'impact' || item.id === 'dispute') {
+                onNavigateStep(item.id);
+              } else {
+                onOpenFinanceTab(item.id as FinanceTabId);
+              }
+            };
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={handleClick}
+                className="min-h-[48px] rounded-xl border border-stone-200 bg-[#FAF8F4] hover:border-stone-400 hover:bg-stone-100/80 px-3 py-2 text-left flex items-center gap-2 transition-colors"
+              >
+                <Icon className="w-4 h-4 text-amber-800 shrink-0" />
+                <span className="text-xs font-bold text-stone-900 truncate">
+                  {item.title}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
       {/* Locally Saved Agreements (IndexedDB) */}
       {savedAgreements.length > 0 && (
-        <section className="rounded-3xl border-2 border-emerald-600 bg-emerald-50/60 p-4 sm:p-5 space-y-3">
+        <section className="rounded-2xl border border-emerald-300 bg-emerald-50/50 p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <History className="w-5 h-5 text-emerald-800" />
@@ -125,8 +269,8 @@ export function LanguageStep({
       )}
 
       {/* Ready-to-run Sample Scenarios */}
-      <section className="rounded-3xl border border-stone-200 bg-white p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+      <section className="rounded-2xl border border-stone-200/90 bg-white p-5 sm:p-6 shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
           <h2 className="text-base font-bold text-stone-900">
             {copy.demoScenariosHeading}
           </h2>
@@ -137,22 +281,22 @@ export function LanguageStep({
             ariaLabel="Read demo scenarios aloud"
           />
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {SAMPLE_SCENARIOS.map((sc) => (
             <div
               key={sc.id}
-              className="min-h-[64px] rounded-2xl border border-stone-200 bg-[#FAF8F4] p-2.5 flex items-center justify-between gap-2"
+              className="min-h-[64px] rounded-xl border border-stone-200 bg-[#FAF8F4] p-2.5 flex items-center justify-between gap-2"
             >
               <button
                 type="button"
                 onClick={() => onLoadScenario(sc)}
-                className="flex-1 min-h-[52px] text-left px-2 py-1 rounded-xl hover:bg-amber-50/80 transition-colors flex items-center justify-between gap-2"
+                className="flex-1 min-h-[52px] text-left px-2 py-1 rounded-lg hover:bg-amber-50/80 transition-colors flex items-center justify-between gap-2 min-w-0"
               >
-                <div>
-                  <div className="text-sm font-bold text-stone-900">{sc.title}</div>
-                  <div className="text-xs text-stone-600 mt-0.5">{sc.subtitle}</div>
+                <div className="min-w-0">
+                  <div className="text-xs sm:text-sm font-bold text-stone-900 truncate">{sc.title}</div>
+                  <div className="text-[11px] sm:text-xs text-stone-600 mt-0.5 line-clamp-2">{sc.subtitle}</div>
                 </div>
-                <ArrowRight className="w-5 h-5 text-amber-700 shrink-0" />
+                <ArrowRight className="w-4 h-4 text-amber-700 shrink-0" />
               </button>
               <SpeakButton
                 text={sc.workerLang === 'ta' ? sc.sampleDealHindi : `${sc.title}. ${sc.sampleDealNote}`}
@@ -165,9 +309,9 @@ export function LanguageStep({
       </section>
 
       {/* Worker & Employer Language Cards */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* Worker Language */}
-        <section className="rounded-3xl border border-stone-200 bg-white p-5 space-y-4">
+        <section className="rounded-2xl border border-stone-200/90 bg-white p-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)] space-y-4">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-900 flex items-center justify-center shrink-0">
@@ -246,14 +390,16 @@ export function LanguageStep({
         </section>
 
         {/* Employer Language */}
-        <section className="rounded-3xl border border-stone-200 bg-white p-5 space-y-4">
+        <section className="rounded-2xl border border-stone-200/90 bg-white p-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)] space-y-4">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <div className="w-12 h-12 rounded-2xl bg-sky-100 text-sky-900 flex items-center justify-center shrink-0">
                 <UserCheck className="w-6 h-6" aria-hidden="true" />
               </div>
               <div>
-                <h2 className="text-lg font-extrabold text-stone-900">Employer</h2>
+                <h2 className="text-lg font-extrabold text-stone-900">
+                  {copy.employerLabel}
+                </h2>
                 <input
                   type="text"
                   aria-label="Employer name"
@@ -322,7 +468,7 @@ export function LanguageStep({
         onClick={onNext}
         className="w-full min-h-[60px] rounded-2xl bg-stone-900 hover:bg-stone-800 text-white text-lg font-extrabold flex items-center justify-center gap-3 transition-colors"
       >
-        <span>Start Spoken Deal</span>
+        <span>{copy.startSpokenDeal}</span>
         <ArrowRight className="w-6 h-6" />
       </button>
     </div>

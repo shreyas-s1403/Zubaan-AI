@@ -1,13 +1,18 @@
 import {
   AlertTriangle,
+  Award,
   BarChart3,
   BookOpenCheck,
   FileSpreadsheet,
+  GitBranch,
+  Landmark,
+  Link2,
   Phone,
   ShieldCheck,
+  ShieldPlus,
+  Sparkles,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useMemo, useState } from 'react';
 import { UI_COPY } from '../data/i18n';
 import {
   AgreementTerms,
@@ -16,9 +21,14 @@ import {
   LanguageCode,
   LedgerEntry,
   LedgerEntryCategory,
+  LenderShareLinkRecord,
   PartyRole,
+  PaydayMode,
+  PaydayPaymentRecord,
+  RoomEvent,
   SealedEvidence,
 } from '../types';
+import { checkDealDrift } from '../utils/backTranslation';
 import { StoredAgreementRecord } from '../utils/db';
 import {
   buildMonthlyTrends,
@@ -26,15 +36,39 @@ import {
   countVerifiedAgreements,
   detectFinancialDiscrepancies,
 } from '../utils/finance';
+import { HISTORICAL_WORKER_RECORDS } from '../data/samples';
+import {
+  buildProofOfEarningsPdfBlob,
+  triggerPdfDownload,
+} from '../utils/pdfExport';
 import { SpeakButton } from './SpeakButton';
+import { CoverReadinessTab } from './finance/CoverReadinessTab';
 import { DiscrepancyTab } from './finance/DiscrepancyTab';
+import { EcosystemTab } from './finance/EcosystemTab';
 import { FinancialDashboardTab } from './finance/FinancialDashboardTab';
 import { FinancialHistoryTab } from './finance/FinancialHistoryTab';
+import { PaydayTab } from './finance/PaydayTab';
+import { ShareLenderTab } from './finance/ShareLenderTab';
 import { WageLedgerTab } from './finance/WageLedgerTab';
+import { WorkDaysCertificateTab } from './finance/WorkDaysCertificateTab';
+import { useMemo } from 'react';
 
-export type FinanceTabId = 'dashboard' | 'ledger' | 'discrepancy' | 'history';
+export type FinanceTabId =
+  | 'dashboard'
+  | 'ledger'
+  | 'payday'
+  | 'certificate'
+  | 'cover'
+  | 'lender'
+  | 'ecosystem'
+  | 'discrepancy'
+  | 'history';
 
 interface FinanceHubProps {
+  roomId: string;
+  roomEvents: RoomEvent[];
+  activeTab: FinanceTabId;
+  onChangeActiveTab: (tab: FinanceTabId) => void;
   agreementId: string;
   workerName: string;
   employerName: string;
@@ -46,6 +80,22 @@ interface FinanceHubProps {
   isConfirmed: boolean;
   savedAgreements: StoredAgreementRecord[];
   consentLogs: ConsentShareRecord[];
+  paydayRecords: PaydayPaymentRecord[];
+  startingBankBalance: number;
+  onChangeStartingBankBalance: (bal: number) => void;
+  contractorClaimedRate: number | null;
+  onChangeContractorClaimedRate: (rate: number | null) => void;
+  requiredCertDays: string;
+  onChangeRequiredCertDays: (val: string) => void;
+  coverChecked: boolean;
+  onMarkCoverChecked: () => void;
+  lenderLinks: LenderShareLinkRecord[];
+  onLenderLinkCreated: (link: LenderShareLinkRecord) => void;
+  onRefreshLenderLinks: () => Promise<void>;
+  onOpenStatementToken: (token: string) => void;
+  paydayDemoActive: boolean;
+  onLoadExtendedPaydayDemo: () => void;
+  onRunPaydayDemoWalkthrough: () => void;
   onAddLedgerEntry: (params: {
     category: LedgerEntryCategory;
     amount: number;
@@ -63,14 +113,61 @@ interface FinanceHubProps {
   ) => void;
   onSimulateConflict: () => void;
   onResolveDisputedEntry: (entryId: string, useAmount: number) => void;
+  onRecordPaydayPayment: (params: {
+    amountDue: number;
+    amountPaid: number;
+    mode: PaydayMode;
+    referenceNumber: string;
+  }) => void;
+  onConfirmPaydayRecord: (recordId: string, role: PartyRole) => void;
   onGrantConsent: (record: ConsentShareRecord) => void;
   onRevokeConsent: (id: string) => void;
   onLoadConstructionDemo: () => void;
   onOpenIvrSimulation: () => void;
   onOpenHelperDesk: () => void;
+  onJumpToDeal: () => void;
+  onStatementGenerated: () => void;
+  onCertificateGenerated: () => void;
 }
 
+const EXTRA_TAB_LABELS: Record<
+  'en' | 'ta' | 'hi',
+  {
+    payday: string;
+    certificate: string;
+    cover: string;
+    lender: string;
+    ecosystem: string;
+  }
+> = {
+  en: {
+    payday: 'Payday & Bank',
+    certificate: 'Certificate',
+    cover: 'Cover Ready',
+    lender: 'Share Lender',
+    ecosystem: 'Ecosystem',
+  },
+  ta: {
+    payday: 'சம்பள நாள்',
+    certificate: 'சான்றிதழ்',
+    cover: 'காப்பீடு',
+    lender: 'கடன் பகிர்வு',
+    ecosystem: 'சூழல் சங்கிலி',
+  },
+  hi: {
+    payday: 'पे-डे और बैंक',
+    certificate: 'प्रमाणपत्र',
+    cover: 'बीमा जांच',
+    lender: 'ऋणदाता लिंक',
+    ecosystem: 'पारिस्थितिकी',
+  },
+};
+
 export function FinanceHub({
+  roomId,
+  roomEvents,
+  activeTab,
+  onChangeActiveTab,
   agreementId,
   workerName,
   employerName,
@@ -82,19 +179,45 @@ export function FinanceHub({
   isConfirmed,
   savedAgreements,
   consentLogs,
+  paydayRecords,
+  startingBankBalance,
+  onChangeStartingBankBalance,
+  contractorClaimedRate,
+  onChangeContractorClaimedRate,
+  requiredCertDays,
+  onChangeRequiredCertDays,
+  coverChecked,
+  onMarkCoverChecked,
+  lenderLinks,
+  onLenderLinkCreated,
+  onRefreshLenderLinks,
+  onOpenStatementToken,
+  paydayDemoActive,
+  onLoadExtendedPaydayDemo,
+  onRunPaydayDemoWalkthrough,
   onAddLedgerEntry,
   onConfirmLedgerEntry,
   onDisputeLedgerEntry,
   onSimulateConflict,
   onResolveDisputedEntry,
+  onRecordPaydayPayment,
+  onConfirmPaydayRecord,
   onGrantConsent,
   onRevokeConsent,
   onLoadConstructionDemo,
   onOpenIvrSimulation,
   onOpenHelperDesk,
+  onJumpToDeal,
+  onStatementGenerated,
+  onCertificateGenerated,
 }: FinanceHubProps) {
-  const [activeTab, setActiveTab] = useState<FinanceTabId>('dashboard');
   const copy = UI_COPY[workerLang] || UI_COPY.en;
+  const extraLabels =
+    workerLang === 'ta'
+      ? EXTRA_TAB_LABELS.ta
+      : workerLang === 'hi'
+      ? EXTRA_TAB_LABELS.hi
+      : EXTRA_TAB_LABELS.en;
 
   const summary = useMemo(
     () => computeFinancialSummary(terms, checkIns, ledger),
@@ -128,9 +251,47 @@ export function FinanceHub({
     [sealed, isConfirmed, savedAgreements, agreementId]
   );
 
+  const demoDriftFindings = useMemo(
+    () =>
+      checkDealDrift(
+        '800 per day for 6 days, 1000 advance, paid Saturday',
+        '800 per month for 6 days, 1000 advance, paid Saturday'
+      ),
+    []
+  );
+
   const alertDiscrepancies = discrepancies.filter((d) => d.severity === 'alert');
   const sealedHash =
     sealed?.sha256Hash || `ZUBAAN-DRAFT-${agreementId}`;
+  const periodLabel = '01–06 Dec 2026';
+
+  const triggerDirectStatementDownload = () => {
+    const blob = buildProofOfEarningsPdfBlob({
+      agreementId,
+      workerName,
+      employerName,
+      terms,
+      summary,
+      ledger,
+      sealed,
+      historyRecords: HISTORICAL_WORKER_RECORDS,
+      activeConsent: consentLogs.find((c) => !c.revoked) || null,
+    });
+    const safeName = (workerName || 'worker')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-');
+    triggerPdfDownload(blob, `Zubaan-Earnings-Proof-${safeName}-${agreementId}.pdf`);
+    onStatementGenerated();
+  };
+
+  const hasConfirmedPayment =
+    paydayRecords.some((r) => r.workerConfirmed && r.employerConfirmed) ||
+    ledger.some(
+      (l) =>
+        (l.category === 'cash_payment' || l.category === 'upi_payment') &&
+        l.workerConfirmed &&
+        l.employerConfirmed
+    );
 
   const hubOverviewSpeech =
     workerLang === 'ta'
@@ -147,7 +308,7 @@ export function FinanceHub({
   return (
     <div className="space-y-6">
       {/* FinTech Positioning Header */}
-      <section className="rounded-3xl border-2 border-stone-900 bg-white p-5 sm:p-6 space-y-4">
+      <section className="rounded-2xl border border-stone-200/90 bg-white p-5 sm:p-6 shadow-[0_1px_3px_rgba(0,0,0,0.03)] space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1 max-w-2xl">
             <div className="text-xs font-extrabold text-amber-800">
@@ -164,6 +325,14 @@ export function FinanceHub({
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
+              onClick={onLoadExtendedPaydayDemo}
+              className="min-h-[48px] px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 text-xs font-extrabold flex items-center gap-1.5"
+            >
+              <Sparkles className="w-4 h-4" />
+              <span>Load Payday Demo (₹3,800)</span>
+            </button>
+            <button
+              type="button"
               onClick={onOpenIvrSimulation}
               className="min-h-[48px] px-4 rounded-xl border border-stone-300 bg-[#FAF8F4] hover:bg-stone-100 text-stone-900 text-xs font-extrabold flex items-center gap-2"
             >
@@ -178,6 +347,29 @@ export function FinanceHub({
             />
           </div>
         </div>
+
+        {/* Extended Payday Demo Banner */}
+        {paydayDemoActive && (
+          <div className="rounded-2xl border-2 border-amber-500 bg-amber-50 p-4 space-y-3">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="space-y-1">
+                <div className="text-xs font-extrabold text-amber-950">
+                  Payday Demo Scenario Active: ₹3,800 due instead of contractor claim ₹2,600
+                </div>
+                <p className="text-xs text-stone-700">
+                  Record: ₹800/day × 6 days − ₹1,000 advance = <strong>₹3,800 due</strong>. Contractor claims ₹600/day = ₹2,600. Back-translation check also caught: <em>{demoDriftFindings[0]?.reason}</em>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={onRunPaydayDemoWalkthrough}
+                className="min-h-[44px] px-4 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-extrabold shrink-0"
+              >
+                Complete Full Demo (Pay ₹3,800 UPI → Mock-Bank Rise → Statement → 90d Cert)
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Shared Conflict Alert if any entry conflicts */}
         {alertDiscrepancies.length > 0 && (
@@ -197,7 +389,7 @@ export function FinanceHub({
               />
               <button
                 type="button"
-                onClick={() => setActiveTab('discrepancy')}
+                onClick={() => onChangeActiveTab('discrepancy')}
                 className="underline font-extrabold"
               >
                 Inspect Conflict
@@ -206,11 +398,11 @@ export function FinanceHub({
           </div>
         )}
 
-        {/* 4-Tab Segmented Switcher */}
+        {/* Sleek Segmented Tab Switcher */}
         <div
           role="tablist"
           aria-label="Financial module tabs"
-          className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1"
+          className="grid grid-cols-2 sm:grid-cols-3 lg:flex lg:flex-wrap lg:items-center gap-1.5 rounded-2xl bg-[#FAF8F4] p-1.5 border border-stone-200/90"
         >
           {(
             [
@@ -220,9 +412,34 @@ export function FinanceHub({
                 icon: BarChart3,
               },
               {
+                id: 'payday',
+                label: extraLabels.payday,
+                icon: Landmark,
+              },
+              {
                 id: 'ledger',
                 label: copy.finTech.tabLedger,
                 icon: BookOpenCheck,
+              },
+              {
+                id: 'certificate',
+                label: extraLabels.certificate,
+                icon: Award,
+              },
+              {
+                id: 'cover',
+                label: extraLabels.cover,
+                icon: ShieldPlus,
+              },
+              {
+                id: 'lender',
+                label: extraLabels.lender,
+                icon: Link2,
+              },
+              {
+                id: 'ecosystem',
+                label: extraLabels.ecosystem,
+                icon: GitBranch,
               },
               {
                 id: 'discrepancy',
@@ -244,14 +461,14 @@ export function FinanceHub({
                 type="button"
                 role="tab"
                 aria-selected={active}
-                onClick={() => setActiveTab(tab.id)}
-                className={`min-h-[48px] px-3 rounded-2xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 whitespace-nowrap transition-colors ${
+                onClick={() => onChangeActiveTab(tab.id)}
+                className={`min-h-[40px] px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-all ${
                   active
-                    ? 'bg-stone-900 text-white'
-                    : 'bg-[#FAF8F4] text-stone-700 border border-stone-200 hover:bg-stone-100'
+                    ? 'bg-stone-900 text-white shadow-xs'
+                    : 'text-stone-700 hover:bg-white hover:text-stone-950'
                 }`}
               >
-                <Icon className="w-4 h-4 shrink-0" />
+                <Icon className="w-3.5 h-3.5 shrink-0" />
                 <span>{tab.label}</span>
               </button>
             );
@@ -278,8 +495,28 @@ export function FinanceHub({
               verifiedCount={verifiedCount}
               trends={trends}
               conflictCount={discrepancies.length}
-              onOpenTab={setActiveTab}
+              onOpenTab={(t) => onChangeActiveTab(t)}
               onLoadConstructionDemo={onLoadConstructionDemo}
+            />
+          )}
+
+          {activeTab === 'payday' && (
+            <PaydayTab
+              agreementId={agreementId}
+              workerName={workerName}
+              employerName={employerName}
+              workerLang={workerLang}
+              terms={terms}
+              summary={summary}
+              paydayRecords={paydayRecords}
+              startingBankBalance={startingBankBalance}
+              onChangeStartingBankBalance={onChangeStartingBankBalance}
+              contractorClaimedRate={contractorClaimedRate}
+              onChangeContractorClaimedRate={onChangeContractorClaimedRate}
+              onRecordPaydayPayment={onRecordPaydayPayment}
+              onConfirmPaydayRecord={onConfirmPaydayRecord}
+              onOpenCertificate={() => onChangeActiveTab('certificate')}
+              onGenerateStatement={triggerDirectStatementDownload}
             />
           )}
 
@@ -295,6 +532,72 @@ export function FinanceHub({
               onAddLedgerEntry={onAddLedgerEntry}
               onConfirmEntry={onConfirmLedgerEntry}
               onDisputeEntry={onDisputeLedgerEntry}
+            />
+          )}
+
+          {activeTab === 'certificate' && (
+            <WorkDaysCertificateTab
+              agreementId={agreementId}
+              workerName={workerName}
+              employerName={employerName}
+              workerLang={workerLang}
+              terms={terms}
+              summary={summary}
+              periodLabel={periodLabel}
+              requiredDays={requiredCertDays}
+              onChangeRequiredDays={onChangeRequiredCertDays}
+              onCertificateGenerated={onCertificateGenerated}
+            />
+          )}
+
+          {activeTab === 'cover' && (
+            <CoverReadinessTab
+              workerName={workerName}
+              workerLang={workerLang}
+              hasMarkedChecked={coverChecked}
+              onMarkCoverChecked={onMarkCoverChecked}
+            />
+          )}
+
+          {activeTab === 'lender' && (
+            <ShareLenderTab
+              roomId={roomId}
+              agreementId={agreementId}
+              workerName={workerName}
+              employerName={employerName}
+              workerLang={workerLang}
+              terms={terms}
+              summary={summary}
+              sealed={sealed}
+              isConfirmed={isConfirmed}
+              periodLabel={periodLabel}
+              lenderLinks={lenderLinks}
+              onLinkCreated={onLenderLinkCreated}
+              onRefreshLinks={onRefreshLenderLinks}
+              onOpenStatementToken={onOpenStatementToken}
+            />
+          )}
+
+          {activeTab === 'ecosystem' && (
+            <EcosystemTab
+              workerLang={workerLang}
+              roomEvents={roomEvents}
+              hasDealCreated={Boolean(terms.workType && terms.dailyRate)}
+              hasConfirmedRecord={isConfirmed || Boolean(sealed)}
+              hasConfirmedPayment={hasConfirmedPayment}
+              hasProofGenerated={roomEvents.some(
+                (e) => e.type === 'statement_generated'
+              )}
+              hasCertificateGenerated={roomEvents.some(
+                (e) => e.type === 'certificate_generated'
+              )}
+              hasCoverChecked={coverChecked}
+              hasLenderLink={
+                lenderLinks.some((l) => !l.revoked) ||
+                roomEvents.some((e) => e.type === 'lender_link_created')
+              }
+              onJumpToFinanceTab={onChangeActiveTab}
+              onJumpToDeal={onJumpToDeal}
             />
           )}
 
@@ -326,6 +629,7 @@ export function FinanceHub({
               consentLogs={consentLogs}
               onGrantConsent={onGrantConsent}
               onRevokeConsent={onRevokeConsent}
+              onStatementGenerated={onStatementGenerated}
             />
           )}
         </motion.div>

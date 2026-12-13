@@ -2,12 +2,14 @@ import {
   Briefcase,
   CheckCircle2,
   FileText,
+  FlaskConical,
   Globe,
   Mic,
   Phone,
   Radio,
   Scale,
   ShieldCheck,
+  TrendingUp,
   Volume2,
   Wallet,
 } from 'lucide-react';
@@ -65,27 +67,30 @@ export function ProgressHeader({
     activeIdx >= 0 ? Math.round(((activeIdx + 1) / MAIN_STEPS.length) * 100) : 100;
 
   return (
-    <header className="sticky top-0 z-30 bg-[#FAF8F4]/95 backdrop-blur-md border-b border-stone-200">
-      <div className="max-w-6xl mx-auto px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2 sm:gap-3">
-        {/* Zone 1: Wordmark */}
+    <header className="sticky top-0 z-30 bg-[#FAF8F4]/95 backdrop-blur-md border-b border-stone-200/80">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4 lg:gap-8">
+        {/* Zone 1: Clean single-line wordmark */}
         <button
           type="button"
           onClick={() => onNavigate('language')}
-          className="text-lg sm:text-xl font-extrabold tracking-tight text-stone-900 whitespace-nowrap shrink-0 min-h-[44px] flex items-center focus-visible:outline-2 focus-visible:outline-amber-600"
+          className="text-xl font-extrabold tracking-tight text-stone-900 whitespace-nowrap shrink-0 min-h-[44px] flex items-center focus-visible:outline-2 focus-visible:outline-amber-600"
         >
           Zubaan
         </button>
 
-        {/* Zone 2: Concise single-line mode links */}
-        <nav className="hidden md:flex items-center gap-5 text-sm font-semibold text-stone-600">
+        {/* Zone 2: Clean 5-link single-row desktop nav */}
+        <nav className="hidden lg:flex items-center gap-7 text-sm font-semibold text-stone-600">
           <button
             type="button"
             onClick={() => onNavigate('language')}
-            className={`whitespace-nowrap shrink-0 py-1 hover:text-stone-900 transition-colors ${
+            className={`whitespace-nowrap shrink-0 py-1.5 hover:text-stone-950 transition-colors ${
               currentStep !== 'keypad' &&
               currentStep !== 'helper' &&
-              currentStep !== 'finance'
-                ? 'text-stone-950 underline decoration-amber-600 decoration-2 underline-offset-4'
+              currentStep !== 'finance' &&
+              currentStep !== 'lab' &&
+              currentStep !== 'impact' &&
+              currentStep !== 'statement'
+                ? 'text-stone-950 underline decoration-amber-600 decoration-2 underline-offset-8'
                 : ''
             }`}
           >
@@ -94,57 +99,58 @@ export function ProgressHeader({
           <button
             type="button"
             onClick={() => onNavigate('finance')}
-            className={`whitespace-nowrap shrink-0 py-1 hover:text-stone-900 transition-colors flex items-center gap-1.5 ${
+            className={`whitespace-nowrap shrink-0 py-1.5 hover:text-stone-950 transition-colors flex items-center gap-1.5 ${
               currentStep === 'finance'
-                ? 'text-amber-800 underline decoration-amber-600 decoration-2 underline-offset-4'
+                ? 'text-stone-950 underline decoration-amber-600 decoration-2 underline-offset-8'
                 : ''
             }`}
           >
-            <Wallet className="w-3.5 h-3.5" aria-hidden="true" />
+            <Wallet className="w-3.5 h-3.5 text-amber-700" aria-hidden="true" />
             <span>{copy.wageLedgerNav}</span>
           </button>
           <button
             type="button"
+            onClick={() => onNavigate('lab')}
+            className={`whitespace-nowrap shrink-0 py-1.5 hover:text-stone-950 transition-colors flex items-center gap-1.5 ${
+              currentStep === 'lab'
+                ? 'text-stone-950 underline decoration-amber-600 decoration-2 underline-offset-8'
+                : ''
+            }`}
+          >
+            <FlaskConical className="w-3.5 h-3.5 text-stone-500" aria-hidden="true" />
+            <span>Drift Lab</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('impact')}
+            className={`whitespace-nowrap shrink-0 py-1.5 hover:text-stone-950 transition-colors flex items-center gap-1.5 ${
+              currentStep === 'impact'
+                ? 'text-stone-950 underline decoration-amber-600 decoration-2 underline-offset-8'
+                : ''
+            }`}
+          >
+            <TrendingUp className="w-3.5 h-3.5 text-stone-500" aria-hidden="true" />
+            <span>Impact</span>
+          </button>
+          <button
+            type="button"
             onClick={() => onNavigate('helper')}
-            className={`whitespace-nowrap shrink-0 py-1 hover:text-stone-900 transition-colors ${
+            className={`whitespace-nowrap shrink-0 py-1.5 hover:text-stone-950 transition-colors ${
               currentStep === 'helper'
-                ? 'text-stone-950 underline decoration-amber-600 decoration-2 underline-offset-4'
+                ? 'text-stone-950 underline decoration-amber-600 decoration-2 underline-offset-8'
                 : ''
             }`}
           >
             {copy.helperView}
           </button>
-          <button
-            type="button"
-            onClick={onToggleTour}
-            className={`whitespace-nowrap shrink-0 py-1 hover:text-stone-900 transition-colors ${
-              showTour
-                ? 'text-amber-800 underline decoration-amber-600 decoration-2 underline-offset-4'
-                : ''
-            }`}
-          >
-            {copy.voiceTourNav}
-          </button>
-          <button
-            type="button"
-            onClick={onToggleLiveVoice}
-            className={`whitespace-nowrap shrink-0 py-1 hover:text-stone-900 transition-colors flex items-center gap-1 ${
-              showLiveVoice
-                ? 'text-amber-800 underline decoration-amber-600 decoration-2 underline-offset-4'
-                : ''
-            }`}
-          >
-            <Radio className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Live AI</span>
-          </button>
         </nav>
 
-        {/* Zone 3: Voice & Keypad actions */}
-        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+        {/* Zone 3: Streamlined Controls + Primary Action */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             type="button"
             onClick={() => onNavigate('finance')}
-            className={`md:hidden min-h-[44px] px-2 rounded-xl text-xs font-bold flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${
+            className={`lg:hidden min-h-[44px] px-2.5 rounded-xl text-xs font-bold flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${
               currentStep === 'finance'
                 ? 'bg-amber-600 text-white'
                 : 'bg-amber-50 text-amber-950 border border-amber-300'
@@ -153,57 +159,62 @@ export function ProgressHeader({
             <Wallet className="w-3.5 h-3.5" aria-hidden="true" />
             <span>{copy.wageLedgerNav}</span>
           </button>
+
           <button
             type="button"
             onClick={onToggleLiveVoice}
             aria-pressed={showLiveVoice}
-            className={`md:hidden min-h-[44px] px-2 rounded-xl text-xs font-bold flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${
+            title="Live Voice AI"
+            className={`min-h-[40px] px-2.5 sm:px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
               showLiveVoice
-                ? 'bg-stone-900 text-amber-400'
-                : 'bg-stone-100 text-stone-800 border border-stone-300'
+                ? 'bg-stone-900 text-amber-300'
+                : 'bg-white text-stone-700 border border-stone-200 hover:border-stone-400'
             }`}
           >
             <Radio className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Live</span>
+            <span className="hidden sm:inline">Live AI</span>
           </button>
+
           <button
             type="button"
             onClick={onToggleTour}
-            className={`md:hidden min-h-[44px] px-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${
+            aria-pressed={showTour}
+            className={`min-h-[40px] px-2.5 sm:px-3 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${
               showTour
-                ? 'bg-amber-600 text-white'
-                : 'bg-amber-100 text-amber-950 border border-amber-300'
+                ? 'bg-amber-100 text-amber-950 border border-amber-400'
+                : 'bg-white text-stone-700 border border-stone-200 hover:border-stone-400'
             }`}
           >
-            Tour
+            <span className="hidden sm:inline">{copy.voiceTourNav}</span>
+            <span className="sm:hidden">Tour</span>
           </button>
+
           <button
             type="button"
             onClick={onToggleAutoVoice}
             aria-pressed={autoVoice}
-            className={`min-h-[44px] px-2.5 sm:px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
+            aria-label={autoVoice ? 'Mute automatic voice' : 'Enable automatic voice'}
+            className={`min-h-[40px] px-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
               autoVoice
                 ? 'bg-amber-100 text-amber-950 border border-amber-300'
-                : 'bg-stone-100 text-stone-600 border border-stone-200'
+                : 'bg-white text-stone-500 border border-stone-200'
             }`}
           >
             <Volume2 className="w-4 h-4" aria-hidden="true" />
-            <span className="hidden sm:inline">
-              {autoVoice ? 'Voice On' : 'Voice Off'}
-            </span>
           </button>
+
           <button
             type="button"
             onClick={() =>
               onNavigate(currentStep === 'keypad' ? 'language' : 'keypad')
             }
-            className={`min-h-[44px] px-2.5 sm:px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0 transition-colors ${
+            className={`min-h-[40px] px-3 sm:px-4 rounded-xl text-xs font-extrabold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
               currentStep === 'keypad'
                 ? 'bg-amber-600 text-white'
                 : 'bg-stone-900 text-white hover:bg-stone-800'
             }`}
           >
-            <Phone className="w-4 h-4" aria-hidden="true" />
+            <Phone className="w-3.5 h-3.5" aria-hidden="true" />
             <span className="hidden sm:inline">
               {currentStep === 'keypad' ? 'App View' : copy.ivrKeypadNav}
             </span>
@@ -214,12 +225,15 @@ export function ProgressHeader({
         </div>
       </div>
 
-      {/* Compact step progress bar */}
+      {/* Compact step progress strip on Agreement Flow steps */}
       {currentStep !== 'keypad' &&
         currentStep !== 'helper' &&
-        currentStep !== 'finance' && (
-        <div className="max-w-6xl mx-auto px-4 pb-2">
-          <div className="h-1.5 w-full bg-stone-200 rounded-full overflow-hidden">
+        currentStep !== 'finance' &&
+        currentStep !== 'lab' &&
+        currentStep !== 'impact' &&
+        currentStep !== 'statement' && (
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pb-2">
+          <div className="h-1 w-full bg-stone-200/80 rounded-full overflow-hidden">
             <div
               className={`h-full transition-all duration-300 ${
                 isVoid ? 'bg-red-600' : 'bg-amber-600'
@@ -240,12 +254,12 @@ export function ProgressHeader({
                   key={step.id}
                   type="button"
                   onClick={() => onNavigate(step.id)}
-                  className={`min-h-[36px] px-2 py-1 rounded-lg flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                  className={`min-h-[34px] px-2.5 py-1 rounded-lg flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
                     isCurrent
-                      ? 'bg-amber-100 text-amber-950'
+                      ? 'bg-amber-100 text-amber-950 font-bold'
                       : isDone
                       ? 'text-emerald-800 hover:bg-stone-100'
-                      : 'text-stone-500 hover:bg-stone-100'
+                      : 'text-stone-500 hover:bg-stone-100 hover:text-stone-800'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" aria-hidden="true" />
