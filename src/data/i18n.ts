@@ -21,7 +21,15 @@ export interface UiCopy {
   voiceTourNav: string;
   ivrKeypadNav: string;
   navSteps: Record<
-    'language' | 'deal' | 'terms' | 'readback' | 'verify' | 'seal' | 'checkin' | 'dispute',
+    | 'language'
+    | 'deal'
+    | 'terms'
+    | 'readback'
+    | 'verify'
+    | 'seal'
+    | 'checkin'
+    | 'finance'
+    | 'dispute',
     string
   >;
   stepTitles: Record<StepId, { title: string; subtitle: string }>;
@@ -95,6 +103,7 @@ export const UI_COPY: Record<LanguageCode, UiCopy> = {
       verify: 'குறியீடு',
       seal: 'முத்திரை',
       checkin: 'கணக்கு',
+      finance: 'நிதி & கடன்',
       dispute: 'புகார்',
     },
     stepTitles: {
@@ -235,6 +244,7 @@ export const UI_COPY: Record<LanguageCode, UiCopy> = {
       verify: 'Code',
       seal: 'Seal',
       checkin: 'Track',
+      finance: 'FinTech',
       dispute: 'Help',
     },
     stepTitles: {
@@ -373,6 +383,7 @@ export const UI_COPY: Record<LanguageCode, UiCopy> = {
       verify: 'कोड',
       seal: 'मुहर',
       checkin: 'हिसाब',
+      finance: 'फाइनेंस',
       dispute: 'मदद',
     },
     stepTitles: {
@@ -505,6 +516,7 @@ export const UI_COPY: Record<LanguageCode, UiCopy> = {
       verify: 'కోడ్',
       seal: 'సీల్',
       checkin: 'లెక్క',
+      finance: 'ఫిన్‌టెక్',
       dispute: 'సహాయం',
     },
     stepTitles: {
@@ -636,6 +648,7 @@ export const UI_COPY: Record<LanguageCode, UiCopy> = {
       verify: 'কোড',
       seal: 'সিল',
       checkin: 'হিসাব',
+      finance: 'ফিনটেক',
       dispute: 'সাহায্য',
     },
     stepTitles: {

@@ -4,8 +4,12 @@ import {
   Check,
   Copy,
   FileUp,
+  GitBranch,
+  Landmark,
+  Link2,
   Lock,
   ShieldCheck,
+  ShieldPlus,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useState } from 'react';
@@ -18,6 +22,7 @@ import {
   LanguageCode,
   SealedEvidence,
 } from '../types';
+import type { FinanceTabId } from './FinanceHub';
 import { SpeakButton } from './SpeakButton';
 import { TermsCardGrid } from './TermsCardGrid';
 
@@ -33,6 +38,7 @@ interface SealStepProps {
   onSealNow: (docCheck: DocumentCheck) => void;
   onGoToCheckIn: () => void;
   onGoToFinance?: () => void;
+  onOpenFinanceTab?: (tab: FinanceTabId) => void;
 }
 
 export function SealStep({
@@ -47,6 +53,7 @@ export function SealStep({
   onSealNow,
   onGoToCheckIn,
   onGoToFinance,
+  onOpenFinanceTab,
 }: SealStepProps) {
   const [copiedHash, setCopiedHash] = useState(false);
 
@@ -310,6 +317,153 @@ export function SealStep({
       )}
 
       {sealed && (
+        <section className="rounded-3xl border border-stone-200 bg-white p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-base font-extrabold text-stone-900">
+                {workerLang === 'ta'
+                  ? 'இந்த ஒப்பந்தம் திறக்கும் நிதி சேவைகள் (FinTech Outcomes)'
+                  : workerLang === 'hi'
+                  ? 'इस मुहरबंद रिकॉर्ड से खुलने वाली वित्तीय सेवाएं'
+                  : 'FinTech & Inclusion Services Unlocked by This Seal'}
+              </h3>
+              <p className="text-xs text-stone-600 mt-0.5">
+                {workerLang === 'ta'
+                  ? 'ஜுபான் ஒரு ஆதார அடுக்கு மட்டுமே — கடன், காப்பீடு, நல வாரியம் மற்றும் வங்கிப் பணிகளுக்கு நேரடியாகப் பயன்படுத்தலாம்.'
+                  : workerLang === 'hi'
+                  ? 'पक्के समझौते के बाद पे-डे, ऋण प्रमाण लिंक, कल्याण प्रमाणपत्र और बीमा जांच सीधे खोलें।'
+                  : 'Use this SHA-256 record across Payday Bank tracking, optional Loan proof links, Welfare certificates, and PMSBY/PMJJBY checks.'}
+              </p>
+            </div>
+            <SpeakButton
+              text={
+                workerLang === 'ta'
+                  ? 'இந்த முத்திரையிடப்பட்ட ஒப்பந்தத்தின் மூலம் சம்பள நாள் கணக்கு, கடன் பகிர்வு இணைப்பு, வேலை நாட்கள் நல வாரியச் சான்றிதழ் மற்றும் காப்பீட்டுத் தயார்நிலை ஆகியவற்றைத் திறக்கலாம்.'
+                  : 'This sealed record unlocks payday bank tracking, optional read-only loan proof links, welfare work-days certificates, and PMSBY/PMJJBY cover checks.'
+              }
+              lang={workerLang}
+              variant="pill"
+              ariaLabel="Read unlocked FinTech services aloud"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {[
+              {
+                tab: 'payday' as FinanceTabId,
+                icon: Landmark,
+                title:
+                  workerLang === 'ta'
+                    ? 'சம்பள நாள் & வங்கிப் பதிவு'
+                    : workerLang === 'hi'
+                    ? 'पे-डे और बैंक रिकॉर्ड'
+                    : 'Payday & Bank Trail',
+                desc:
+                  workerLang === 'ta'
+                    ? 'ரொக்கம் / UPI பணம் & மாதிரி வங்கி இருப்பு'
+                    : workerLang === 'hi'
+                    ? 'नकद / यूपीआई और बैंक बैलेंस'
+                    : 'Cash/UPI payouts & simulated bank balance',
+              },
+              {
+                tab: 'lender' as FinanceTabId,
+                icon: Link2,
+                title:
+                  workerLang === 'ta'
+                    ? 'கடன் சான்று (Share Lender)'
+                    : workerLang === 'hi'
+                    ? 'ऋण प्रमाण लिंक (Loans)'
+                    : 'Loans: Share with Lender',
+                desc:
+                  workerLang === 'ta'
+                    ? '7-நாள் read-only இணைப்பு (கடன் மதிப்பெண் இல்லை)'
+                    : workerLang === 'hi'
+                    ? '7-दिन का रीड-ओनली लिंक (सहमति से)'
+                    : '7-day read-only link · No credit score',
+              },
+              {
+                tab: 'certificate' as FinanceTabId,
+                icon: Award,
+                title:
+                  workerLang === 'ta'
+                    ? 'நல வாரிய வேலை நாட்கள் சான்றிதழ்'
+                    : workerLang === 'hi'
+                    ? 'कल्याण बोर्ड कार्य-दिवस प्रमाणपत्र'
+                    : 'Welfare Work-Days Certificate',
+                desc:
+                  workerLang === 'ta'
+                    ? '90-நாள் இலக்கு & ஒப்பந்ததாரர் கையொப்ப வரைவு'
+                    : workerLang === 'hi'
+                    ? 'प्रिंट योग्य ड्राफ्ट व हस्ताक्षर लाइन'
+                    : 'Printable draft + employer signature line',
+              },
+              {
+                tab: 'cover' as FinanceTabId,
+                icon: ShieldPlus,
+                title:
+                  workerLang === 'ta'
+                    ? 'காப்பீடு (PMSBY / PMJJBY)'
+                    : workerLang === 'hi'
+                    ? 'बीमा तैयारी (PMSBY / PMJJBY)'
+                    : 'Insurance Cover Readiness',
+                desc:
+                  workerLang === 'ta'
+                    ? '₹20 விபத்து & ₹436 ஆயுள் காப்பீடு தகவல்'
+                    : workerLang === 'hi'
+                    ? '₹20 दुर्घटना व ₹436 जीवन बीमा जांच'
+                    : '₹20 accident & ₹436 life cover info check',
+              },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.tab}
+                  type="button"
+                  onClick={() =>
+                    onOpenFinanceTab
+                      ? onOpenFinanceTab(item.tab)
+                      : onGoToFinance?.()
+                  }
+                  className="min-h-[60px] rounded-2xl border border-stone-200 bg-[#FAF8F4] hover:border-amber-500 hover:bg-amber-50/60 px-4 py-3 text-left flex items-center justify-between gap-3 transition-colors"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <Icon className="w-5 h-5 text-amber-800 shrink-0" />
+                    <div className="min-w-0">
+                      <div className="text-sm font-extrabold text-stone-900 truncate">
+                        {item.title}
+                      </div>
+                      <div className="text-xs text-stone-600 truncate">
+                        {item.desc}
+                      </div>
+                    </div>
+                  </div>
+                  <ArrowRight className="w-4 h-4 text-stone-500 shrink-0" />
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-stone-500">
+            <span>
+              Zubaan is an evidence layer. Banks, insurers, welfare boards and lenders do the regulated work.
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                onOpenFinanceTab
+                  ? onOpenFinanceTab('ecosystem')
+                  : onGoToFinance?.()
+              }
+              className="font-extrabold text-amber-800 hover:underline inline-flex items-center gap-1"
+            >
+              <GitBranch className="w-3.5 h-3.5" />
+              <span>7-Step Ecosystem</span>
+            </button>
+          </div>
+        </section>
+      )}
+
+      {sealed && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <button
             type="button"
@@ -325,7 +479,7 @@ export function SealStep({
               onClick={onGoToFinance}
               className="w-full min-h-[60px] rounded-2xl border-2 border-amber-600 bg-amber-50 hover:bg-amber-100 text-amber-950 text-base font-extrabold flex items-center justify-center gap-3 transition-colors px-4"
             >
-              <span>Open Digital Wage Ledger</span>
+              <span>Open Full FinTech &amp; Wage Hub</span>
               <ArrowRight className="w-5 h-5" />
             </button>
           )}

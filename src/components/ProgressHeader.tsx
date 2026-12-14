@@ -4,6 +4,7 @@ import {
   FileText,
   FlaskConical,
   Globe,
+  Landmark,
   Mic,
   Phone,
   Radio,
@@ -31,6 +32,7 @@ export const MAIN_STEPS: FlowStepMeta[] = [
   { id: 'verify', label: 'Verify', shortLabel: 'Code', icon: ShieldCheck },
   { id: 'seal', label: 'Seal', shortLabel: 'Seal', icon: CheckCircle2 },
   { id: 'checkin', label: 'Check-In', shortLabel: 'Track', icon: Briefcase },
+  { id: 'finance', label: 'FinTech & Pay', shortLabel: 'FinTech', icon: Landmark },
   { id: 'dispute', label: 'Dispute', shortLabel: 'Help', icon: Scale },
 ];
 
@@ -225,10 +227,9 @@ export function ProgressHeader({
         </div>
       </div>
 
-      {/* Compact step progress strip on Agreement Flow steps */}
+      {/* Compact step progress strip on Agreement + FinTech Flow steps */}
       {currentStep !== 'keypad' &&
         currentStep !== 'helper' &&
-        currentStep !== 'finance' &&
         currentStep !== 'lab' &&
         currentStep !== 'impact' &&
         currentStep !== 'statement' && (

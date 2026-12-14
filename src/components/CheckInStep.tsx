@@ -1,8 +1,14 @@
 import {
   AlertTriangle,
+  ArrowRight,
+  Award,
   CalendarCheck,
   Check,
+  FileSpreadsheet,
   IndianRupee,
+  Landmark,
+  Link2,
+  ShieldPlus,
   Volume2,
   X,
 } from 'lucide-react';
@@ -12,6 +18,7 @@ import { LANGUAGES } from '../data/samples';
 import { AgreementTerms, CheckInEntry, LanguageCode } from '../types';
 import { speakText } from '../utils/speech';
 import { AnimatedCheckmark } from './AnimatedCheckmark';
+import type { FinanceTabId } from './FinanceHub';
 import { SpeakButton } from './SpeakButton';
 
 interface CheckInStepProps {
@@ -23,6 +30,7 @@ interface CheckInStepProps {
   onGoToDispute: () => void;
   settledTotal?: number;
   onOpenFinance?: () => void;
+  onOpenFinanceTab?: (tab: FinanceTabId) => void;
 }
 
 export function CheckInStep({
@@ -34,6 +42,7 @@ export function CheckInStep({
   onGoToDispute,
   settledTotal,
   onOpenFinance,
+  onOpenFinanceTab,
 }: CheckInStepProps) {
   const copy = UI_COPY[workerLang] || UI_COPY.ta;
   const yesWord = LANGUAGES[workerLang].haanWord;
@@ -311,15 +320,128 @@ export function CheckInStep({
         )}
       </section>
 
-      {/* Ledger & Dispute Shortcuts */}
+      {/* Integrated FinTech Next Steps (Payday, Loans, Welfare, Insurance) */}
+      {(onOpenFinanceTab || onOpenFinance) && (
+        <section className="rounded-3xl border border-stone-200 bg-white p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-base font-extrabold text-stone-900">
+                {workerLang === 'ta'
+                  ? 'அடுத்த FinTech படிகள்: சம்பளம், கடன், நல வாரியம் & காப்பீடு'
+                  : workerLang === 'hi'
+                  ? 'अगले फाइनेंस चरण: पे-डे, ऋण प्रमाण, कल्याण और बीमा'
+                  : 'Next in Workflow: Payday, Loans, Welfare & Insurance'}
+              </h3>
+              <p className="text-xs text-stone-600 mt-0.5">
+                {workerLang === 'ta'
+                  ? 'பதிவான நாட்கள் மற்றும் சம்பாத்தியத்தை அடுத்தடுத்த நிதி சேவைகளுக்கு நேரடியாகப் பயன்படுத்தவும்.'
+                  : workerLang === 'hi'
+                  ? 'पक्के कार्य-दिवसों से सीधे पे-डे, ऋण लिंक, कल्याण प्रमाणपत्र और बीमा जांच पर जाएं।'
+                  : 'Turn verified work days and earnings directly into payday records, loan proof links, welfare drafts, and cover checks.'}
+              </p>
+            </div>
+            <SpeakButton
+              text={
+                workerLang === 'ta'
+                  ? 'வேலை நாட்கள் பதிவானதும் சம்பள நாள் பணம், கடன் பகிர்வு இணைப்பு, வேலை நாட்கள் சான்றிதழ் மற்றும் காப்பீட்டு தயார்நிலைக்குச் செல்லலாம்.'
+                  : 'Next in the workflow: settle payday and bank balance, create a consent-only loan proof link, print a welfare work-days certificate, or check PMSBY and PMJJBY cover.'
+              }
+              lang={workerLang}
+              variant="pill"
+              ariaLabel="Read next FinTech workflow steps aloud"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+            {[
+              {
+                tab: 'payday' as FinanceTabId,
+                icon: Landmark,
+                label:
+                  workerLang === 'ta'
+                    ? 'சம்பள நாள் & வங்கி'
+                    : workerLang === 'hi'
+                    ? 'पे-डे और बैंक'
+                    : 'Payday & Bank',
+              },
+              {
+                tab: 'lender' as FinanceTabId,
+                icon: Link2,
+                label:
+                  workerLang === 'ta'
+                    ? 'கடன் இணைப்பு (Loans)'
+                    : workerLang === 'hi'
+                    ? 'ऋण लिंक (Loans)'
+                    : 'Share Lender (Loans)',
+              },
+              {
+                tab: 'certificate' as FinanceTabId,
+                icon: Award,
+                label:
+                  workerLang === 'ta'
+                    ? 'நல சான்றிதழ்'
+                    : workerLang === 'hi'
+                    ? 'कल्याण प्रमाणपत्र'
+                    : 'Welfare Certificate',
+              },
+              {
+                tab: 'cover' as FinanceTabId,
+                icon: ShieldPlus,
+                label:
+                  workerLang === 'ta'
+                    ? 'காப்பீடு (PMSBY)'
+                    : workerLang === 'hi'
+                    ? 'बीमा (PMSBY)'
+                    : 'Insurance Cover',
+              },
+              {
+                tab: 'history' as FinanceTabId,
+                icon: FileSpreadsheet,
+                label:
+                  workerLang === 'ta'
+                    ? 'PDF சான்று'
+                    : workerLang === 'hi'
+                    ? 'PDF प्रमाण'
+                    : 'Earnings PDF',
+              },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.tab}
+                  type="button"
+                  onClick={() =>
+                    onOpenFinanceTab ? onOpenFinanceTab(item.tab) : onOpenFinance?.()
+                  }
+                  className="min-h-[52px] rounded-2xl border border-stone-200 bg-[#FAF8F4] hover:border-amber-500 hover:bg-amber-50/70 px-3 py-2 text-left flex items-center gap-2 transition-colors"
+                >
+                  <Icon className="w-4 h-4 text-amber-800 shrink-0" />
+                  <span className="text-xs font-extrabold text-stone-900 leading-tight">
+                    {item.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* Primary Workflow Progression: FinTech Hub & Dispute */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {onOpenFinance && (
           <button
             type="button"
             onClick={onOpenFinance}
-            className="w-full min-h-[60px] rounded-2xl bg-stone-900 hover:bg-stone-800 text-white font-extrabold text-sm sm:text-base flex items-center justify-center gap-2 transition-colors px-4"
+            className="w-full min-h-[60px] rounded-2xl bg-stone-900 hover:bg-stone-800 text-white font-extrabold text-sm sm:text-base flex items-center justify-center gap-2.5 transition-colors px-4"
           >
-            <span>Open Digital Wage Ledger &amp; Cash Record</span>
+            <span>
+              {workerLang === 'ta'
+                ? 'அடுத்து: FinTech, சம்பளம் & கடன் மையம்'
+                : workerLang === 'hi'
+                ? 'अगला कदम: पे-डे, ऋण प्रमाण और बीमा हब'
+                : 'Continue to Step 8: Payday, Loans & FinTech'}
+            </span>
+            <ArrowRight className="w-5 h-5" />
           </button>
         )}
         <button

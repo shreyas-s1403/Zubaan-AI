@@ -552,10 +552,12 @@ export function FinanceHub({
 
           {activeTab === 'cover' && (
             <CoverReadinessTab
+              agreementId={agreementId}
               workerName={workerName}
               workerLang={workerLang}
               hasMarkedChecked={coverChecked}
               onMarkCoverChecked={onMarkCoverChecked}
+              onOpenIvrSimulation={onOpenIvrSimulation}
             />
           )}
 

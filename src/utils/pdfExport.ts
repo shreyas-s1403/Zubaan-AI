@@ -255,6 +255,200 @@ export function buildProofOfEarningsPdfBlob(params: {
   return new Blob([pdf], { type: 'application/pdf' });
 }
 
+export function buildSchemeApplicationPdfBlob(params: {
+  workerName: string;
+  age: number;
+  hasBankAccount: boolean;
+  estimatedBalance: number;
+  selectedScheme: 'pmsby' | 'pmjjby' | 'both';
+  nomineeName: string;
+  nomineeRelation: string;
+  submissionChannel: 'office' | 'phone';
+  documents: { label: string; attachedFileName: string | null }[];
+  agreementId?: string;
+}): Blob {
+  const {
+    workerName,
+    age,
+    hasBankAccount,
+    estimatedBalance,
+    selectedScheme,
+    nomineeName,
+    nomineeRelation,
+    submissionChannel,
+    documents,
+    agreementId,
+  } = params;
+
+  const generatedAt = new Date().toLocaleString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+  const schemeTitle =
+    selectedScheme === 'both'
+      ? 'PMSBY (Rs. 20/yr Accident) + PMJJBY (Rs. 436/yr Life)'
+      : selectedScheme === 'pmsby'
+      ? 'PMSBY - Pradhan Mantri Suraksha Bima Yojana (Rs. 20/yr Accident Cover)'
+      : 'PMJJBY - Pradhan Mantri Jeevan Jyoti Bima Yojana (Rs. 436/yr Life Cover)';
+
+  const rows: { text: string; bold?: boolean; size?: number; gapAfter?: number }[] = [
+    {
+      text: 'ZUBAAN - PM INSURANCE SCHEME DRAFT APPLICATION PACKET',
+      bold: true,
+      size: 13,
+      gapAfter: 4,
+    },
+    {
+      text: 'Draft Packet for Bank Branch / Common Service Centre (CSC) / Welfare Office Submission',
+      size: 9,
+      gapAfter: 10,
+    },
+    {
+      text: `Packet Prepared: ${generatedAt} | Ref ID: ${agreementId || 'ZBN-SCHEME-DRAFT'}`,
+      size: 9,
+    },
+    {
+      text: `Selected Scheme(s): ${schemeTitle}`,
+      bold: true,
+      size: 10,
+      gapAfter: 6,
+    },
+    {
+      text: '1. APPLICANT & BANK READINESS DETAILS',
+      bold: true,
+      size: 11,
+      gapAfter: 4,
+    },
+    {
+      text: `Applicant Name: ${workerName || 'Worker'} | Age: ${age} years`,
+      size: 9,
+    },
+    {
+      text: `Savings Bank Account Status: ${hasBankAccount ? 'Active Account Reported' : 'No Account Yet (Open Jan Dhan / Savings Account First)'} | Est. Balance: ${fmtRs(estimatedBalance)}`,
+      size: 9,
+    },
+    {
+      text: `Nominee Name: ${nomineeName || 'To be filled at desk'} | Relationship: ${nomineeRelation || 'Family'}`,
+      size: 9,
+    },
+    {
+      text: `Preferred Submission / Delivery Path: ${
+        submissionChannel === 'office'
+          ? 'In-person submission at Bank Branch / CSC / Labour Welfare Office'
+          : 'Toll-Free IVR Assisted Phone Packet + Nearest Bank/CSC Verification'
+      }`,
+      size: 9,
+      gapAfter: 10,
+    },
+    {
+      text: '2. REQUIRED DOCUMENT CHECKLIST & ATTACHED SCANS',
+      bold: true,
+      size: 11,
+      gapAfter: 4,
+    },
+  ];
+
+  documents.forEach((doc, idx) => {
+    const statusText = doc.attachedFileName
+      ? `ATTACHED (${doc.attachedFileName})`
+      : 'PENDING - Bring original & photocopy to desk';
+    for (const line of wrapLine(
+      `${idx + 1}. ${doc.label}: ${statusText}`,
+      88
+    )) {
+      rows.push({ text: line, size: 9 });
+    }
+  });
+
+  rows.push({
+    text: '3. AUTO-DEBIT & CONSENT ACKNOWLEDGEMENT (AT BANK / CSC DESK)',
+    bold: true,
+    size: 11,
+    gapAfter: 4,
+  });
+  rows.push({
+    text: '[ ] Applicant confirms auto-debit consent at the Bank Branch / CSC for annual premium (June-May cycle). Zubaan NEVER collects bank PINs, UPI PINs, or bank OTPs.',
+    size: 9,
+    gapAfter: 10,
+  });
+  rows.push({
+    text: 'Applicant Signature / Thumbprint: _______________________   Bank / CSC Officer Stamp: _______________________',
+    size: 9,
+    gapAfter: 10,
+  });
+  rows.push({
+    text: 'DISCLAIMER: Information only. Not insurance advice. Zubaan does not sell insurance or file official government applications. Requirements and enrolment rules should be confirmed directly with your bank branch, CSC, or welfare office.',
+    size: 8,
+  });
+
+  const pages: string[][] = [[]];
+  let y = 795;
+  const minY = 55;
+
+  for (const row of rows) {
+    const fontSize = row.size || 9;
+    const lineHeight = fontSize + 5;
+    if (y - lineHeight < minY) {
+      pages.push([]);
+      y = 795;
+    }
+    const fontKey = row.bold ? 'F2' : 'F1';
+    pages[pages.length - 1].push(
+      `BT /${fontKey} ${fontSize} Tf 42 ${y} Td (${escapePdfText(row.text)}) Tj ET`
+    );
+    y -= lineHeight + (row.gapAfter || 0);
+  }
+
+  const objects: string[] = [];
+  const pageObjNums: number[] = [];
+  const totalPages = pages.length;
+
+  objects.push('<< /Type /Catalog /Pages 2 0 R >>');
+  objects.push('');
+  objects.push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
+  objects.push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>');
+
+  let nextObjNum = 5;
+  for (let i = 0; i < totalPages; i++) {
+    const streamBody = pages[i].join('\n');
+    const contentObjNum = nextObjNum++;
+    const pageObjNum = nextObjNum++;
+    pageObjNums.push(pageObjNum);
+
+    objects.push(
+      `<< /Length ${streamBody.length} >>\nstream\n${streamBody}\nendstream`
+    );
+    objects.push(
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contentObjNum} 0 R >>`
+    );
+  }
+
+  objects[1] = `<< /Type /Pages /Kids [${pageObjNums
+    .map((n) => `${n} 0 R`)
+    .join(' ')}] /Count ${totalPages} >>`;
+
+  let pdf = '%PDF-1.4\n';
+  const offsets: number[] = [0];
+  for (let i = 0; i < objects.length; i++) {
+    offsets.push(pdf.length);
+    pdf += `${i + 1} 0 obj\n${objects[i]}\nendobj\n`;
+  }
+
+  const xrefOffset = pdf.length;
+  pdf += `xref\n0 ${objects.length + 1}\n`;
+  pdf += '0000000000 65535 f \n';
+  for (let i = 1; i <= objects.length; i++) {
+    pdf += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
+  }
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
+
+  return new Blob([pdf], { type: 'application/pdf' });
+}
+
 export function triggerPdfDownload(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');

@@ -34,6 +34,9 @@ type CallStage =
   | 'lang_menu'
   | 'deal_code'
   | 'summary_menu'
+  | 'scheme_menu'
+  | 'scheme_phone'
+  | 'scheme_office'
   | 'agreed'
   | 'declined';
 
@@ -55,6 +58,9 @@ const IVR_PROMPTS: Record<
     askDealCode: string;
     notFound: string;
     menuInstruction: (d: ResolvedDealData) => string;
+    schemeMenuPrompt: string;
+    schemePhoneConfirm: (d: ResolvedDealData) => string;
+    schemeOfficeConfirm: (d: ResolvedDealData) => string;
     confirmedMsg: (d: ResolvedDealData) => string;
     declinedMsg: string;
     legendSpeech: string;
@@ -73,14 +79,20 @@ const IVR_PROMPTS: Record<
         d.pendingEntry
           ? `${d.pendingEntry.amount} ரூபாய் நிலுவை கட்டண சம்மதம் காத்திருக்கிறது. `
           : ''
-      }சரி என சம்மதிக்க 1 அழுத்தவும். தவறு என மறுக்க 2 அழுத்தவும். கணக்கு கேட்க 3 அழுத்தவும். மீண்டும் கேட்க 9 அழுத்தவும். மொழி மாற்ற 0 அழுத்தவும்.`,
+      }சரி என சம்மதிக்க 1 அழுத்தவும். தவறு என மறுக்க 2 அழுத்தவும். பிரதம மந்திரி காப்பீட்டுத் திட்டம் மற்றும் ஆவண வழிகாட்டிக்கு 3 அழுத்தவும். முழு கணக்கு கேட்க 4 அழுத்தவும். மீண்டும் கேட்க 9 அழுத்தவும்.`,
+    schemeMenuPrompt:
+      'பிரதம மந்திரி காப்பீட்டுத் திட்டங்கள்: PMSBY ஆண்டு 20 ரூபாய் விபத்து காப்பீடு (வயது 18 முதல் 70), PMJJBY ஆண்டு 436 ரூபாய் ஆயுள் காப்பீடு (வயது 18 முதல் 50). தேவையான ஆவணங்கள்: ஆதார் அட்டை, வங்கி பாஸ்புக் மற்றும் வாரிசுதாரர் பெயர். உங்கள் போனுக்கு வரைவுப் படிவம் மற்றும் பட்டியல் பெற 1 அழுத்தவும். வங்கி, CSC அல்லது அரசு நல அலுவலகத்தில் நேரடியாகப் பெற 2 அழுத்தவும்.',
+    schemePhoneConfirm: (d) =>
+      `நன்றி ${d.workerName}. PMSBY மற்றும் PMJJBY ஆவணப் பட்டியல் மற்றும் வரைவு விண்ணப்ப இணைப்பு உங்கள் போனுக்கு (சிமுலேஷன்) அனுப்பப்பட்டது.`,
+    schemeOfficeConfirm: (d) =>
+      `குறியீட்டு எண் ${d.code}-INS பதிவு செய்யப்பட்டது. ஆதார் மற்றும் வங்கி பாஸ்புக்குடன் அருகிலுள்ள வங்கி, CSC அல்லது தொழிலாளர் நல அலுவலகத்தில் பெறலாம்.`,
     confirmedMsg: (d) =>
       d.pendingEntry
         ? `நன்றி ${d.workerName}. ${d.pendingEntry.amount} ரூபாய் கட்டணம் கீபேட் வழியாக உறுதி செய்யப்பட்டது.`
         : `நன்றி ${d.workerName}. கீபேட் வழியாக சரி பதிவு செய்யப்பட்டது.`,
     declinedMsg: 'தவறு என பதிவு செய்யப்பட்டது. சரிபார்ப்புக்கு அனுப்பப்பட்டது.',
     legendSpeech:
-      'சரி என சம்மதிக்க 1 அழுத்தவும். தவறு என மறுக்க 2 அழுத்தவும். வருமானமும் மீதித் தொகையும் கேட்க 3 அழுத்தவும். மீண்டும் கேட்க 9 அழுத்தவும். மொழி மாற்ற 0 அழுத்தவும்.',
+      'சரி என சம்மதிக்க 1 அழுத்தவும். தவறு என மறுக்க 2 அழுத்தவும். பிரதம மந்திரி காப்பீட்டுத் திட்டங்களுக்கு 3 அழுத்தவும். வருமானக் கணக்கு கேட்க 4 அழுத்தவும். மீண்டும் கேட்க 9 அழுத்தவும்.',
   },
   en: {
     langLabel: 'English',
@@ -95,14 +107,20 @@ const IVR_PROMPTS: Record<
         d.pendingEntry
           ? `Pending payment ${d.pendingEntry.amount} rupees awaits confirmation.`
           : ''
-      } Press 1 for Yes to confirm. Press 2 for No. Press 3 to hear earnings again. Press 9 to repeat. Press 0 for language menu.`,
+      } Press 1 for Yes to confirm. Press 2 for No. Press 3 for PM Insurance Schemes and document checklist. Press 4 to hear earnings again. Press 9 to repeat.`,
+    schemeMenuPrompt:
+      'PM Insurance Scheme Mapping: PMSBY is 20 rupees per year for accident cover, ages 18 to 70. PMJJBY is 436 rupees per year for life cover, ages 18 to 50. Required documents: Aadhaar Card, Savings Bank Passbook, and Nominee Name. Press 1 to receive the draft packet on your phone. Press 2 for a reference number to collect and submit at your nearest Bank, CSC, or Welfare Office.',
+    schemePhoneConfirm: (d) =>
+      `Thank you ${d.workerName}. Your PMSBY and PMJJBY document checklist and draft packet link have been queued for your phone (IVR simulation).`,
+    schemeOfficeConfirm: (d) =>
+      `Office reference ${d.code}-INS ready. Take your Aadhaar and Bank Passbook to your Bank branch, CSC, or Welfare Office to submit your draft packet.`,
     confirmedMsg: (d) =>
       d.pendingEntry
         ? `Thank you ${d.workerName}. Pending ${d.pendingEntry.amount} rupees payment confirmed via keypad.`
         : `Thank you ${d.workerName}. Yes recorded on phone keypad.`,
     declinedMsg: 'No recorded on keypad. Entry flagged for review.',
     legendSpeech:
-      'Press 1 to confirm payment or agreement. Press 2 to flag discrepancy. Press 3 to hear earnings and balance summary. Press 9 to repeat menu. Press 0 for language menu.',
+      'Press 1 to confirm payment or agreement. Press 2 to flag discrepancy. Press 3 for PM insurance scheme mapping and documents. Press 4 to hear earnings and balance summary. Press 9 to repeat menu.',
   },
   hi: {
     langLabel: 'हिन्दी (Hindi)',
@@ -117,14 +135,20 @@ const IVR_PROMPTS: Record<
         d.pendingEntry
           ? `${d.pendingEntry.amount} रुपये का भुगतान पुष्टि के लिए बाकी है। `
           : ''
-      }हाँ के लिए 1 दबाएं। नहीं के लिए 2 दबाएं। कमाई सुनने के लिए 3 दबाएं। दोहराने के लिए 9 दबाएं। भाषा बदलने के लिए 0 दबाएं।`,
+      }हाँ के लिए 1 दबाएं। नहीं के लिए 2 दबाएं। पीएम बीमा योजना और दस्तावेज़ गाइड के लिए 3 दबाएं। कमाई सुनने के लिए 4 दबाएं। दोहराने के लिए 9 दबाएं।`,
+    schemeMenuPrompt:
+      'पीएम बीमा योजनाएं: PMSBY 20 रुपये वार्षिक दुर्घटना बीमा (उम्र 18 से 70) और PMJJBY 436 रुपये वार्षिक जीवन बीमा (उम्र 18 से 50)। जरूरी दस्तावेज़: आधार कार्ड, बैंक पासबुक और नॉमिनी नाम। फ़ोन पर ड्राफ्ट पैकेट पाने के लिए 1 दबाएं। बैंक, CSC या सरकारी कल्याण कार्यालय से प्राप्त करने के लिए 2 दबाएं।',
+    schemePhoneConfirm: (d) =>
+      `धन्यवाद ${d.workerName}। PMSBY और PMJJBY दस्तावेज़ सूची व ड्राफ्ट लिंक आपके फ़ोन (सिमुलेशन) पर भेज दिया गया है।`,
+    schemeOfficeConfirm: (d) =>
+      `कार्यालय संदर्भ ${d.code}-INS तैयार है। आधार और बैंक पासबुक लेकर बैंक शाखा, CSC या कल्याण केंद्र जाएं।`,
     confirmedMsg: (d) =>
       d.pendingEntry
         ? `धन्यवाद ${d.workerName}। ${d.pendingEntry.amount} रुपये का भुगतान कीपैड से पक्का हो गया।`
         : `धन्यवाद ${d.workerName}। कीपैड से हाँ दर्ज हो गया है।`,
     declinedMsg: 'नहीं दर्ज हुआ। यह एंट्री जांच के लिए भेजी गई है।',
     legendSpeech:
-      'पुष्टि के लिए 1 दबाएं। गड़बड़ी बताने के लिए 2 दबाएं। कमाई और बाकी पैसा सुनने के लिए 3 दबाएं। दोहराने के लिए 9 और भाषा बदलने के लिए 0 दबाएं।',
+      'पुष्टि के लिए 1 दबाएं। गड़बड़ी बताने के लिए 2 दबाएं। पीएम बीमा योजना गाइड के लिए 3 दबाएं। कमाई सुनने के लिए 4 और दोहराने के लिए 9 दबाएं।',
   },
   te: {
     langLabel: 'తెలుగు (Telugu)',
@@ -134,12 +158,18 @@ const IVR_PROMPTS: Record<
       'మీ 4 అంకెల డీల్ కోడ్ నమోదు చేసి హ్యాష్ (#) నొక్కండి, లేదా ప్రస్తుత డీల్ కోసం # నొక్కండి.',
     notFound: 'కోడ్ కనపడలేదు. ప్రస్తుత ఒప్పందం కోసం # నొక్కండి.',
     menuInstruction: (d) =>
-      `డీల్ ${d.code}, ${d.workerName}. సంపాదన ${d.summary.totalEarned} రూపాయలు, చెల్లింపు ${d.summary.totalSettled} రూపాయలు, మిగిలిన మొత్తం ${d.summary.remainingBalance} రూపాయలు. అవును కోసం 1, కాదు కోసం 2, లెక్క కోసం 3, మళ్ళీ వినడానికి 9, భాష మార్చడానికి 0 నొక్కండి.`,
+      `డీల్ ${d.code}, ${d.workerName}. సంపాదన ${d.summary.totalEarned} రూపాయలు, చెల్లింపు ${d.summary.totalSettled} రూపాయలు, మిగిలిన మొత్తం ${d.summary.remainingBalance} రూపాయలు. అవును కోసం 1, కాదు కోసం 2, పీఎం బీమా పథకాల కోసం 3, లెక్క కోసం 4, మళ్ళీ వినడానికి 9 నొక్కండి.`,
+    schemeMenuPrompt:
+      'పీఎం బీమా పథకాలు: PMSBY సంవత్సరానికి 20 రూపాయలు, PMJJBY సంవత్సరానికి 436 రూపాయలు. కావాల్సిన పత్రాలు: ఆధార్, బ్యాంక్ పాస్‌బుక్, నామినీ పేరు. ఫోన్‌లో పొందడానికి 1, బ్యాంక్ లేదా ప్రభుత్వ కార్యాలయ రిఫరెన్స్ కోసం 2 నొక్కండి.',
+    schemePhoneConfirm: (d) =>
+      `ధన్యవాదాలు ${d.workerName}. బీమా పత్రాల జాబితా మీ ఫోన్‌కు పంపబడింది (సిమ్యులేషన్).`,
+    schemeOfficeConfirm: (d) =>
+      `రిఫరెన్స్ ${d.code}-INS సిద్ధంగా ఉంది. ఆధార్ మరియు పాస్‌బుక్‌తో బ్యాంక్ లేదా సంక్షేమ కార్యాలయానికి వెళ్ళండి.`,
     confirmedMsg: (d) =>
       `ధన్యవాదాలు ${d.workerName}. కీప్యాడ్ ద్వారా అవును నమోదు అయింది.`,
     declinedMsg: 'కాదు నమోదు అయింది. సమీక్షకు పంపబడింది.',
     legendSpeech:
-      'నిర్ధారించడానికి 1, తేడా తెలపడానికి 2, ఆదాయం వినడానికి 3, మళ్ళీ వినడానికి 9, భాష మార్చడానికి 0 నొక్కండి.',
+      'నిర్ధారించడానికి 1, తేడాకు 2, పీఎం బీమా పథకాలకు 3, ఆదాయం వినడానికి 4, మళ్ళీ వినడానికి 9 నొక్కండి.',
   },
   bn: {
     langLabel: 'বাংলা (Bengali)',
@@ -149,12 +179,18 @@ const IVR_PROMPTS: Record<
       'আপনার ৪ সংখ্যার ডিল কোড লিখে হ্যাশ (#) চাপুন, অথবা চালু ডিল শুনতে # চাপুন।',
     notFound: 'কোড পাওয়া যায়নি। চালু চুক্তি শুনতে # চাপুন।',
     menuInstruction: (d) =>
-      `ডিল ${d.code}, ${d.workerName}। আয় ${d.summary.totalEarned} টাকা, পাওয়া গেছে ${d.summary.totalSettled} টাকা, বাকি ${d.summary.remainingBalance} টাকা। হ্যাঁ বলতে ১, না বলতে ২, হিসাব শুনতে ৩, আবার শুনতে ৯, ভাষা বদলাতে ০ চাপুন।`,
+      `ডিল ${d.code}, ${d.workerName}। আয় ${d.summary.totalEarned} টাকা, পাওয়া গেছে ${d.summary.totalSettled} টাকা, বাকি ${d.summary.remainingBalance} টাকা। হ্যাঁ বলতে ১, না বলতে ২, পিএম বীমা প্রকল্পের জন্য ৩, হিসাব শুনতে ৪, আবার শুনতে ৯ চাপুন।`,
+    schemeMenuPrompt:
+      'পিএম বীমা প্রকল্প: PMSBY বছরে ২০ টাকা দুর্ঘটনা বীমা, PMJJBY বছরে ৪৩৬ টাকা জীবন বীমা। প্রয়োজনীয় কাগজ: আধার কার্ড, ব্যাঙ্ক পাসবুক ও নমিনির নাম। ফোনে পেতে ১, ব্যাঙ্ক বা সরকারি অফিসে জমা দিতে ২ চাপুন।',
+    schemePhoneConfirm: (d) =>
+      `ধন্যবাদ ${d.workerName}। বীমা নথির তালিকা আপনার ফোনে পাঠানো হয়েছে (সিমুলেশন)।`,
+    schemeOfficeConfirm: (d) =>
+      `অফিস রেফারেন্স ${d.code}-INS তৈরি। আধার ও পাসবুক নিয়ে ব্যাঙ্ক বা কল্যাণ কেন্দ্রে যান।`,
     confirmedMsg: (d) =>
       `ধন্যবাদ ${d.workerName}। কিপ্যাডে হ্যাঁ নথিভুক্ত হয়েছে।`,
     declinedMsg: 'না নথিভুক্ত হয়েছে। যাচাইয়ের জন্য পাঠানো হয়েছে।',
     legendSpeech:
-      'নিশ্চিত করতে ১, গরমিল জানাতে ২, আয়ের হিসাব শুনতে ৩, আবার শুনতে ৯ এবং ভাষা মেনুর জন্য ০ চাপুন।',
+      'নিশ্চিত করতে ১, গরমিল জানাতে ২, পিএম বীমা প্রকল্পের জন্য ৩, আয়ের হিসাব শুনতে ৪ এবং আবার শুনতে ৯ চাপুন।',
   },
 };
 
@@ -215,8 +251,8 @@ const IVR_UI: Record<IvrLang, IvrUiStrings> = {
     pressPrefix: 'அழுத்துக',
     confirmDesc: 'சம்மதிக்க / கட்டணம் உறுதிசெய்',
     flagDesc: 'முரண்பாடு / தவறு பதிவுசெய்',
-    hearSummaryDesc: 'சம்பளம் & மீதித் தொகை கேள்',
-    repeatDesc: 'குரல் மெனுவை மீண்டும் கேள்',
+    hearSummaryDesc: 'பிரதம மந்திரி காப்பீடு & ஆவண வழிகாட்டி',
+    repeatDesc: 'முழு சம்பளக் கணக்கு கேள் (Press 4) · 9: மீண்டும்',
     zeroStarDesc: '0: மொழி மெனு · *: புதிய ஒப்பந்த எண்',
     notFoundErr: (c, fb) =>
       `"${c}" எண் கிடைக்கவில்லை — ${fb}, 4821, 6104, அல்லது 3095 முயற்சிக்கவும்.`,
@@ -236,7 +272,7 @@ const IVR_UI: Record<IvrLang, IvrUiStrings> = {
     lcdReviewFor: (c) => `#${c} சரிபார்ப்புக்கு அனுப்பப்பட்டது`,
     callBtn: 'அழை (Call)',
     endBtn: 'துண்டி (End)',
-    balShort: 'கணக்கு',
+    balShort: 'காப்பீடு',
     repeatShort: 'மீண்டும்',
     langShort: 'மொழி',
     lookupShort: 'தேடு',
@@ -257,8 +293,8 @@ const IVR_UI: Record<IvrLang, IvrUiStrings> = {
     pressPrefix: 'दबाएं',
     confirmDesc: 'भुगतान / समझौता पक्का करें',
     flagDesc: 'गड़बड़ी / अंतर दर्ज करें',
-    hearSummaryDesc: 'कमाई और बाकी पैसा सुनें',
-    repeatDesc: 'वॉयस मेनू दोहराएं',
+    hearSummaryDesc: 'पीएम बीमा योजना और दस्तावेज़ गाइड',
+    repeatDesc: 'कमाई सुनें (Press 4) · 9: दोहराएं',
     zeroStarDesc: '0: भाषा मेनू · *: नया डील कोड डालें',
     notFoundErr: (c, fb) =>
       `कोड "${c}" नहीं मिला — ${fb}, 4821, 6104, या 3095 आज़माएं।`,
@@ -278,7 +314,7 @@ const IVR_UI: Record<IvrLang, IvrUiStrings> = {
     lcdReviewFor: (c) => `#${c} जांच के लिए भेजा गया`,
     callBtn: 'कॉल (Call)',
     endBtn: 'बंद (End)',
-    balShort: 'हिसाब',
+    balShort: 'बीमा',
     repeatShort: 'दोहराएं',
     langShort: 'भाषा',
     lookupShort: 'खोजें',
@@ -289,7 +325,7 @@ const IVR_UI: Record<IvrLang, IvrUiStrings> = {
       'IVR Simulation · Toll-Free 1800-000-ZUBAAN (Placeholder until telephony provider integration)',
     pageTitle: 'Feature-Phone Toll-Free IVR Mode',
     pageDesc:
-      'Workers on ₹1,500 keypad phones call Zubaan toll-free, select தமிழ் (Tamil), English, or हिन्दी (Hindi), enter a 4-digit Deal Code to hear their wage summary, and confirm payments using keypad digits.',
+      'Workers on ₹1,500 keypad phones call Zubaan toll-free, select தமிழ் (Tamil), English, or हिन्दी (Hindi), enter a 4-digit Deal Code to hear their wage summary, confirm payments (1/2), or press 3 for PM Insurance Schemes & document packets.',
     voiceMenuHeading: 'Voice Menu Language (or press 1 / 2 / 3 during call)',
     retrieveHeading: 'Retrieve Agreement & Earnings by Deal Code',
     loadedDeal: 'Loaded Deal',
@@ -300,8 +336,8 @@ const IVR_UI: Record<IvrLang, IvrUiStrings> = {
     pressPrefix: 'Press',
     confirmDesc: 'Confirm Payment or Agreement',
     flagDesc: 'Flag Discrepancy',
-    hearSummaryDesc: 'Hear Earnings & Balance Summary',
-    repeatDesc: 'Repeat Voice Menu',
+    hearSummaryDesc: 'PM Insurance Schemes (PMSBY/PMJJBY) & Docs',
+    repeatDesc: 'Full Earnings (Press 4) · 9: Repeat Menu',
     zeroStarDesc: '0: Language Menu · *: Enter New Deal Code',
     notFoundErr: (c, fb) =>
       `Code "${c}" not found — try ${fb}, 4821, 6104, or 3095.`,
@@ -321,7 +357,7 @@ const IVR_UI: Record<IvrLang, IvrUiStrings> = {
     lcdReviewFor: (c) => `Marked for review on #${c}`,
     callBtn: 'Call',
     endBtn: 'End',
-    balShort: 'Balance',
+    balShort: 'Schemes',
     repeatShort: 'Repeat',
     langShort: 'Lang',
     lookupShort: 'Lookup',
@@ -331,7 +367,7 @@ const IVR_UI: Record<IvrLang, IvrUiStrings> = {
     simBadge: 'IVR సిమ్యులేషన్ · టోల్-ఫ్రీ 1800-000-ZUBAAN',
     pageTitle: 'కీప్యాడ్ ఫోన్ టోల్-ఫ్రీ IVR మోడ్',
     pageDesc:
-      '₹1,500 కీప్యాడ్ ఫోన్ ద్వారా టోల్-ఫ్రీ కాల్ చేసి మీ భాషలో 4 అంకెల డీల్ కోడ్‌తో జీత వివరాలు విని 1 / 2 నొక్కి నిర్ధారించండి.',
+      '₹1,500 కీప్యాడ్ ఫోన్ ద్వారా టోల్-ఫ్రీ కాల్ చేసి మీ భాషలో 4 అంకెల డీల్ కోడ్‌తో జీత వివరాలు విని 1 / 2 నొక్కి నిర్ధారించండి లేదా 3 తో పీఎం బీమా గైడ్ పొందండి.',
     voiceMenuHeading: 'వాయిస్ మెనూ భాష (కాల్‌లో 1 / 2 / 3 నొక్కండి)',
     retrieveHeading: 'డీల్ కోడ్ ద్వారా ఒప్పందం & ఆదాయం చూడండి',
     loadedDeal: 'లోడ్ చేసిన డీల్',
@@ -342,8 +378,8 @@ const IVR_UI: Record<IvrLang, IvrUiStrings> = {
     pressPrefix: 'నొక్కండి',
     confirmDesc: 'చెల్లింపు లేదా ఒప్పందం నిర్ధారించండి',
     flagDesc: 'తేడా తెలపండి',
-    hearSummaryDesc: 'ఆదాయం & మిగిలిన మొత్తం వినండి',
-    repeatDesc: 'వాయిస్ మెనూ మళ్ళీ వినండి',
+    hearSummaryDesc: 'పీఎం బీమా పథకాలు (PMSBY/PMJJBY) గైడ్',
+    repeatDesc: 'ఆదాయం (Press 4) · 9: మళ్ళీ వినండి',
     zeroStarDesc: '0: భాష మెనూ · *: కొత్త డీల్ కోడ్',
     notFoundErr: (c, fb) =>
       `కోడ్ "${c}" కనపడలేదు — ${fb}, 4821, 6104, లేదా 3095 ప్రయత్నించండి.`,
@@ -363,7 +399,7 @@ const IVR_UI: Record<IvrLang, IvrUiStrings> = {
     lcdReviewFor: (c) => `#${c} సమీక్షకు పంపబడింది`,
     callBtn: 'కాల్',
     endBtn: 'ఆపు',
-    balShort: 'లెక్క',
+    balShort: 'బీమా',
     repeatShort: 'మళ్ళీ',
     langShort: 'భాష',
     lookupShort: 'వెతుకు',
@@ -373,7 +409,7 @@ const IVR_UI: Record<IvrLang, IvrUiStrings> = {
     simBadge: 'IVR সিমুলেশন · টোল-ফ্রি 1800-000-ZUBAAN',
     pageTitle: 'কিপ্যাড ফোন টোল-ফ্রি IVR মোড',
     pageDesc:
-      '₹১,৫০০ কিপ্যাড ফোনে টোল-ফ্রি কল করে ভাষা বেছে ৪ সংখ্যার ডিল কোড দিয়ে মজুরির হিসাব শুনে ১ / ২ চেপে নিশ্চিত করুন।',
+      '₹১,৫০০ কিপ্যাড ফোনে টোল-ফ্রি কল করে ভাষা বেছে ৪ সংখ্যার ডিল কোড দিয়ে মজুরির হিসাব শুনে ১ / ২ চেপে নিশ্চিত করুন অথবা ৩ চেপে পিএম বীমা গাইড শুনুন।',
     voiceMenuHeading: 'ভয়েস মেনু ভাষা (কলে ১ / ২ / ৩ চাপুন)',
     retrieveHeading: 'ডিল কোড দিয়ে চুক্তি ও আয় খুঁজুন',
     loadedDeal: 'খোলা ডিল',
@@ -384,8 +420,8 @@ const IVR_UI: Record<IvrLang, IvrUiStrings> = {
     pressPrefix: 'চাপুন',
     confirmDesc: 'পেমেন্ট বা চুক্তি নিশ্চিত করুন',
     flagDesc: 'গরমিল জানান',
-    hearSummaryDesc: 'আয় ও বাকি টাকা শুনুন',
-    repeatDesc: 'ভয়েস মেনু আবার শুনুন',
+    hearSummaryDesc: 'পিএম বীমা প্রকল্প (PMSBY/PMJJBY) গাইড',
+    repeatDesc: 'আয়ের হিসাব (Press 4) · 9: আবার শুনুন',
     zeroStarDesc: '0: ভাষা মেনু · *: নতুন ডিল কোড',
     notFoundErr: (c, fb) =>
       `কোড "${c}" পাওয়া যায়নি — ${fb}, 4821, 6104, বা 3095 চেষ্টা করুন।`,
@@ -405,7 +441,7 @@ const IVR_UI: Record<IvrLang, IvrUiStrings> = {
     lcdReviewFor: (c) => `#${c} যাচাইয়ের জন্য পাঠানো হয়েছে`,
     callBtn: 'কল',
     endBtn: 'শেষ',
-    balShort: 'হিসাব',
+    balShort: 'বীমা',
     repeatShort: 'আবার',
     langShort: 'ভাষা',
     lookupShort: 'খোঁজ',
@@ -639,7 +675,11 @@ export function KeypadMode({
         return;
       }
 
-      if (stage === 'summary_menu' || stage === 'agreed' || stage === 'declined') {
+      if (
+        stage === 'summary_menu' ||
+        stage === 'agreed' ||
+        stage === 'declined'
+      ) {
         if (key === '0') {
           setStage('lang_menu');
           speakText(IVR_PROMPTS[ivrLang].welcome, ivrLang);
@@ -653,6 +693,9 @@ export function KeypadMode({
           setStage('declined');
           speakText(IVR_PROMPTS[ivrLang].declinedMsg, ivrLang);
         } else if (key === '3') {
+          setStage('scheme_menu');
+          speakText(IVR_PROMPTS[ivrLang].schemeMenuPrompt, ivrLang);
+        } else if (key === '4') {
           setStage('summary_menu');
           const script = buildReadBackScript(ivrLang, resolvedDeal.terms);
           const earnedPart =
@@ -673,6 +716,33 @@ export function KeypadMode({
           setStage('deal_code');
           setDialedCode('');
           speakText(IVR_PROMPTS[ivrLang].askDealCode, ivrLang);
+        }
+        return;
+      }
+
+      if (
+        stage === 'scheme_menu' ||
+        stage === 'scheme_phone' ||
+        stage === 'scheme_office'
+      ) {
+        if (key === '1') {
+          setStage('scheme_phone');
+          speakText(
+            IVR_PROMPTS[ivrLang].schemePhoneConfirm(resolvedDeal),
+            ivrLang
+          );
+        } else if (key === '2') {
+          setStage('scheme_office');
+          speakText(
+            IVR_PROMPTS[ivrLang].schemeOfficeConfirm(resolvedDeal),
+            ivrLang
+          );
+        } else if (key === '9') {
+          setStage('scheme_menu');
+          speakText(IVR_PROMPTS[ivrLang].schemeMenuPrompt, ivrLang);
+        } else if (key === '0' || key === '*') {
+          setStage('summary_menu');
+          speakCurrentMenu('summary_menu', ivrLang, resolvedDeal);
         }
       }
     },
@@ -794,14 +864,14 @@ export function KeypadMode({
                   const title = sc ? sc.title : 'Active Deal';
                   const quickMsg =
                     ivrLang === 'ta'
-                      ? `ஒப்பந்த எண் ${code}, ${title} திறக்கப்பட்டது. முழு விவரம் கேட்க 3 அல்லது உறுதிப்படுத்த 1 அழுத்தவும்.`
+                      ? `ஒப்பந்த எண் ${code}, ${title} திறக்கப்பட்டது. PM காப்பீட்டுத் திட்டங்களுக்கு 3, முழு விவரம் கேட்க 4 அல்லது உறுதிப்படுத்த 1 அழுத்தவும்.`
                       : ivrLang === 'hi'
-                      ? `डील कोड ${code}, ${title} खुल गया। पूरा हिसाब सुनने के लिए 3 या पुष्टि के लिए 1 दबाएं।`
+                      ? `डील कोड ${code}, ${title} खुल गया। पीएम बीमा योजनाओं के लिए 3, पूरा हिसाब सुनने के लिए 4 या पुष्टि के लिए 1 दबाएं।`
                       : ivrLang === 'te'
-                      ? `డీల్ కోడ్ ${code}, ${title} తెరవబడింది. పూర్తి వివరాలు వినడానికి 3 లేదా నిర్ధారించడానికి 1 నొక్కండి.`
+                      ? `డీల్ కోడ్ ${code}, ${title} తెరవబడింది. పీఎం బీమా పథకాలకు 3, పూర్తి వివరాలు వినడానికి 4 లేదా నిర్ధారించడానికి 1 నొక్కండి.`
                       : ivrLang === 'bn'
-                      ? `ডিল কোড ${code}, ${title} খোলা হয়েছে। পুরো হিসাব শুনতে ৩ অথবা নিশ্চিত করতে ১ চাপুন।`
-                      : `Opening deal code ${code}, ${title}. Press 3 to hear full earnings, or 1 to confirm.`;
+                      ? `ডিল কোড ${code}, ${title} খোলা হয়েছে। পিএম বীমা প্রকল্পের জন্য ৩, পুরো হিসাব শুনতে ৪ অথবা নিশ্চিত করতে ১ চাপুন।`
+                      : `Opening deal code ${code}, ${title}. Press 3 for PM Insurance Schemes, 4 for full earnings, or 1 to confirm.`;
                   speakText(quickMsg, ivrLang);
                 }}
                 className={`min-h-[40px] px-3 rounded-xl font-mono-tabular text-xs font-extrabold border transition-colors ${
@@ -985,6 +1055,40 @@ export function KeypadMode({
                     </div>
                     <div className="text-xs font-semibold">
                       {ui.lcdReviewFor(resolvedDeal.code)}
+                    </div>
+                  </div>
+                )}
+
+                {stage === 'scheme_menu' && (
+                  <div className="space-y-1 text-xs font-bold">
+                    <div className="text-emerald-900 font-extrabold">
+                      PMSBY ₹20/yr · PMJJBY ₹436/yr
+                    </div>
+                    <div>Docs: Aadhaar + Passbook + Nominee</div>
+                    <div>1: Send Checklist to Phone (SIM)</div>
+                    <div>2: Collect at Bank / CSC / Office</div>
+                  </div>
+                )}
+
+                {stage === 'scheme_phone' && (
+                  <div className="text-center space-y-1">
+                    <div className="flex items-center justify-center gap-1.5 text-sm font-extrabold text-emerald-900">
+                      <AnimatedCheckmark size={16} tone="emerald" />
+                      <span>Phone Packet Queued (SIM)</span>
+                    </div>
+                    <div className="text-[11px] font-semibold">
+                      PMSBY/PMJJBY docs list sent · 0: Back
+                    </div>
+                  </div>
+                )}
+
+                {stage === 'scheme_office' && (
+                  <div className="text-center space-y-1">
+                    <div className="text-sm font-extrabold text-emerald-900">
+                      Office Ref: #{resolvedDeal.code}-INS
+                    </div>
+                    <div className="text-[11px] font-semibold">
+                      Bring Aadhaar + Passbook to Bank / CSC · 0: Back
                     </div>
                   </div>
                 )}

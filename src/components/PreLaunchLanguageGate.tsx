@@ -55,8 +55,8 @@ export function PreLaunchLanguageGate({
         transition={{ duration: 0.22 }}
         className="max-w-5xl w-full mx-auto my-8 space-y-8"
       >
-        <div className="space-y-2.5 max-w-2xl">
-          <p className="text-xs font-semibold text-stone-500">
+        <div className="space-y-3 max-w-3xl">
+          <p className="text-xs font-semibold text-amber-800">
             {copy.positioningTagline}
           </p>
           <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-stone-900 text-balance leading-tight">
@@ -65,6 +65,40 @@ export function PreLaunchLanguageGate({
           <p className="text-base text-stone-600 leading-relaxed">
             {copy.preLaunch.subheading}
           </p>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-stone-200/80 text-xs">
+            <div>
+              <div className="font-extrabold text-stone-900">
+                {selectedLang === 'ta' ? 'குரல் + SHA-256' : selectedLang === 'hi' ? 'आवाज़ + SHA-256' : 'Voice + SHA-256'}
+              </div>
+              <div className="text-stone-600 mt-0.5">
+                {selectedLang === 'ta' ? 'பேச்சு ஒப்பந்த பதிவு' : selectedLang === 'hi' ? 'बोलकर पक्का समझौता' : 'Spoken work records'}
+              </div>
+            </div>
+            <div>
+              <div className="font-extrabold text-stone-900">
+                {selectedLang === 'ta' ? 'கூலி & ரொக்க கணக்கு' : selectedLang === 'hi' ? 'मजदूरी और नकद' : 'Cash & UPI Ledger'}
+              </div>
+              <div className="text-stone-600 mt-0.5">
+                {selectedLang === 'ta' ? 'இரு தரப்பு சம்மதம்' : selectedLang === 'hi' ? 'दोनों पक्षों की पुष्टि' : 'Mutual payday trail'}
+              </div>
+            </div>
+            <div>
+              <div className="font-extrabold text-stone-900">
+                {selectedLang === 'ta' ? 'கடன் & PDF சான்று' : selectedLang === 'hi' ? 'ऋण व PDF प्रमाण' : 'Loan & PDF Proof'}
+              </div>
+              <div className="text-stone-600 mt-0.5">
+                {selectedLang === 'ta' ? 'சம்மதத்துடன் பகிர்வு' : selectedLang === 'hi' ? 'सहमति से ऋणदाता लिंक' : 'Consent lender links'}
+              </div>
+            </div>
+            <div>
+              <div className="font-extrabold text-stone-900">
+                {selectedLang === 'ta' ? 'நல வாரியம் & காப்பீடு' : selectedLang === 'hi' ? 'कल्याण व बीमा जांच' : 'Welfare & Cover'}
+              </div>
+              <div className="text-stone-600 mt-0.5">
+                {selectedLang === 'ta' ? 'சான்றிதழ், PMSBY/PMJJBY' : selectedLang === 'hi' ? 'प्रमाणपत्र, PMSBY/PMJJBY' : 'Certs & PMSBY/PMJJBY'}
+              </div>
+            </div>
+          </div>
         </div>
 
         <div

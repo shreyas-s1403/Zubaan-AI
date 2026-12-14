@@ -1,5 +1,14 @@
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
-import { RotateCcw, Scale, Phone, Wallet } from 'lucide-react';
+import {
+  Award,
+  CheckCircle2,
+  Landmark,
+  Link2,
+  RotateCcw,
+  Scale,
+  ShieldPlus,
+  Wallet,
+} from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CheckInStep } from './components/CheckInStep';
 import { DealStep } from './components/DealStep';
@@ -1261,6 +1270,10 @@ export default function App() {
                 onSealNow={(docCheck) => computeAndSeal(docCheck)}
                 onGoToCheckIn={() => navigateTo('checkin')}
                 onGoToFinance={() => navigateTo('finance')}
+                onOpenFinanceTab={(tab) => {
+                  setActiveFinanceTab(tab);
+                  navigateTo('finance');
+                }}
               />
             )}
 
@@ -1276,6 +1289,10 @@ export default function App() {
                 }
                 onGoToDispute={() => navigateTo('dispute')}
                 onOpenFinance={() => navigateTo('finance')}
+                onOpenFinanceTab={(tab) => {
+                  setActiveFinanceTab(tab);
+                  navigateTo('finance');
+                }}
               />
             )}
 
@@ -1582,7 +1599,122 @@ export default function App() {
                     </div>
                   )}
 
-                  <div className="border-t border-stone-100 pt-3 space-y-2">
+                  {/* Live FinTech Ledger Position & Downstream Services */}
+                  <div className="border-t border-stone-100 pt-3 space-y-2.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-bold text-stone-500">
+                        {workerLang === 'ta'
+                          ? 'FinTech கணக்கு நிலை'
+                          : workerLang === 'hi'
+                          ? 'फाइनेंस खाता स्थिति'
+                          : 'FinTech Ledger Position'}
+                      </span>
+                      <span className="font-mono-tabular font-bold text-stone-700">
+                        {financeSummary.confirmedDaysWorked}d
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-1.5 text-center tabular-nums">
+                      <div className="rounded-lg bg-[#FAF8F4] border border-stone-200/80 px-2 py-1.5">
+                        <div className="text-[10px] text-stone-500">Earned</div>
+                        <div className="text-xs font-extrabold text-stone-900">
+                          {formatRupees(financeSummary.totalEarned)}
+                        </div>
+                      </div>
+                      <div className="rounded-lg bg-[#FAF8F4] border border-stone-200/80 px-2 py-1.5">
+                        <div className="text-[10px] text-stone-500">Paid</div>
+                        <div className="text-xs font-extrabold text-emerald-800">
+                          {formatRupees(financeSummary.totalSettled)}
+                        </div>
+                      </div>
+                      <div className="rounded-lg bg-[#FAF8F4] border border-stone-200/80 px-2 py-1.5">
+                        <div className="text-[10px] text-stone-500">Due</div>
+                        <div className="text-xs font-extrabold text-amber-900">
+                          {formatRupees(financeSummary.remainingBalance)}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {[
+                        {
+                          tab: 'payday' as FinanceTabId,
+                          icon: Landmark,
+                          label:
+                            workerLang === 'ta'
+                              ? 'சம்பளம் & வங்கி'
+                              : workerLang === 'hi'
+                              ? 'पे-डे / बैंक'
+                              : 'Payday / Bank',
+                          done: paydayRecords.some(
+                            (r) => r.workerConfirmed && r.employerConfirmed
+                          ),
+                        },
+                        {
+                          tab: 'lender' as FinanceTabId,
+                          icon: Link2,
+                          label:
+                            workerLang === 'ta'
+                              ? 'கடன் (Loans)'
+                              : workerLang === 'hi'
+                              ? 'ऋण (Loans)'
+                              : 'Loan Proof',
+                          done:
+                            lenderLinks.some((l) => !l.revoked) ||
+                            roomEvents.some((e) => e.type === 'lender_link_created'),
+                        },
+                        {
+                          tab: 'certificate' as FinanceTabId,
+                          icon: Award,
+                          label:
+                            workerLang === 'ta'
+                              ? 'நல சான்றிதழ்'
+                              : workerLang === 'hi'
+                              ? 'प्रमाणपत्र'
+                              : 'Welfare Cert',
+                          done: roomEvents.some(
+                            (e) => e.type === 'certificate_generated'
+                          ),
+                        },
+                        {
+                          tab: 'cover' as FinanceTabId,
+                          icon: ShieldPlus,
+                          label:
+                            workerLang === 'ta'
+                              ? 'காப்பீடு (Cover)'
+                              : workerLang === 'hi'
+                              ? 'बीमा (PMSBY)'
+                              : 'PMSBY Cover',
+                          done: coverChecked,
+                        },
+                      ].map((svc) => {
+                        const Icon = svc.icon;
+                        return (
+                          <button
+                            key={svc.tab}
+                            type="button"
+                            onClick={() => {
+                              setActiveFinanceTab(svc.tab);
+                              navigateTo('finance');
+                            }}
+                            className={`min-h-[38px] px-2.5 py-1.5 rounded-lg border text-left flex items-center justify-between gap-1 text-[11px] font-bold transition-colors ${
+                              svc.done
+                                ? 'border-emerald-300 bg-emerald-50/70 text-emerald-950'
+                                : 'border-stone-200 bg-white hover:border-amber-500 text-stone-800'
+                            }`}
+                          >
+                            <span className="flex items-center gap-1.5 min-w-0">
+                              <Icon className="w-3.5 h-3.5 text-amber-800 shrink-0" />
+                              <span className="truncate">{svc.label}</span>
+                            </span>
+                            {svc.done && (
+                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+
                     <button
                       type="button"
                       onClick={() => navigateTo('finance')}
@@ -1618,7 +1750,7 @@ export default function App() {
                   </div>
 
                   <p className="text-[11px] text-stone-500 leading-relaxed border-t border-stone-100 pt-3">
-                    {copy.positioningTagline}. Simulated locally in browser.
+                    Zubaan is an evidence layer. Banks, insurers, welfare boards and lenders do the regulated work.
                   </p>
                 </div>
               </aside>
