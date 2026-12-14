@@ -14,57 +14,57 @@ interface ImpactPageProps {
 
 const COPY = {
   en: {
-    heading: 'Room Impact & Unit Economics',
+    heading: 'Live Work & Cost Report',
     subtitle:
-      'Live operational counts pulled exclusively from this room’s server event log, paired with editable unit-cost and contractor-margin assumptions.',
-    eventsHeading: 'Current Room Event Log Metrics',
-    agreementsCreated: 'Agreements Created',
-    shareConfirmed: 'Confirmed by Both in Session',
-    driftsCaught: 'Drifts Caught',
-    disputesReplay: 'Disputes Resolved by Replay',
-    certsGenerated: 'Certificates Generated',
-    assumptionsHeading: 'Editable Cost Assumptions (each input is an assumption)',
-    revenueHeading: 'Contractor Revenue & Margin Test',
-    costPerAgreementLabel: 'Estimated Cost per Agreement',
-    costPerWorkerMonthLabel: 'Estimated Cost per Worker / Month',
-    marginLabel: 'Resulting Margin per Worker / Month',
-    notice: 'Demo data and assumptions. Not real results.',
+      'Live count of work deals, disputes solved, and certificates created in this session, plus a simple monthly cost & savings calculator.',
+    eventsHeading: 'Live Session Activity Counter',
+    agreementsCreated: 'Work Deals Created',
+    shareConfirmed: 'Agreed by Both Sides',
+    driftsCaught: 'Translation Mistakes Caught',
+    disputesReplay: 'Disputes Solved by Voice Replay',
+    certsGenerated: 'Certificates Created',
+    assumptionsHeading: 'Monthly Running Cost Inputs (Editable)',
+    revenueHeading: 'Monthly Cost vs. Partner / Sponsor Fee',
+    costPerAgreementLabel: 'Running Cost per Work Deal',
+    costPerWorkerMonthLabel: 'Total App Cost per Worker / Month',
+    marginLabel: 'Net Savings / Margin per Worker / Month',
+    notice: 'Demo numbers and cost estimates for planning only.',
     resetBtn: 'Reset Defaults',
   },
   ta: {
-    heading: 'அறை தாக்கம் & செலவு கணக்கீடு (/impact)',
+    heading: 'நேரடி வேலை & செலவு அறிக்கை',
     subtitle:
-      'இந்த அறையின் சர்வர் நிகழ்வுப் பதிவிலிருந்து மட்டும் எடுக்கப்பட்ட நேரடி எண்ணிக்கை மற்றும் திருத்தக்கூடிய செலவு அனுமானங்கள்.',
-    eventsHeading: 'தற்போதைய அறை நிகழ்வு அளவீடுகள்',
+      'இந்த அறையில் உருவாக்கப்பட்ட ஒப்பந்தங்கள், தீர்க்கப்பட்ட புகார்கள் மற்றும் சான்றிதழ்களின் நேரடி எண்ணிக்கை மற்றும் மாதச் செலவுக் கணக்கீடு.',
+    eventsHeading: 'இந்த அறையின் நேரடி செயல்பாடுகள்',
     agreementsCreated: 'உருவாக்கப்பட்ட ஒப்பந்தங்கள்',
-    shareConfirmed: 'இரு தரப்பும் உறுதி செய்த பங்கு',
-    driftsCaught: 'கண்டறியப்பட்ட மொழிபெயர்ப்பு பிழைகள்',
-    disputesReplay: 'மீள்ஒலி மூலம் தீர்க்கப்பட்ட புகார்கள்',
+    shareConfirmed: 'இருவரும் சரி சொன்ன ஒப்பந்தம்',
+    driftsCaught: 'பிடிக்கப்பட்ட மொழிபெயர்ப்பு பிழைகள்',
+    disputesReplay: 'குரல் மீள்ஒலி மூலம் தீர்ந்த புகார்கள்',
     certsGenerated: 'உருவாக்கப்பட்ட சான்றிதழ்கள்',
-    assumptionsHeading: 'திருத்தக்கூடிய செலவு அனுமானங்கள் (ஒவ்வொன்றும் assumption)',
-    revenueHeading: 'ஒப்பந்ததாரர் வருவாய் & லாப சோதனை',
-    costPerAgreementLabel: 'ஒரு ஒப்பந்தத்திற்கான மதிப்பீட்டுச் செலவு',
+    assumptionsHeading: 'மாதாந்திர செலவு கணிப்பு (மாற்றலாம்)',
+    revenueHeading: 'மாதச் செலவு vs வங்கி / கூட்டாளர் கட்டணம்',
+    costPerAgreementLabel: 'ஒரு ஒப்பந்தத்திற்கான செலவு',
     costPerWorkerMonthLabel: 'ஒரு தொழிலாளருக்கான மாதச் செலவு',
-    marginLabel: 'மாதாந்திர நிகர லாபம் (Margin)',
-    notice: 'Demo data and assumptions. Not real results. (மாதிரித் தரவு மற்றும் அனுமானங்கள் மட்டுமே; நிஜ முடிவுகள் அல்ல.)',
+    marginLabel: 'ஒரு தொழிலாளருக்கான மாத நிகர மீதம்',
+    notice: 'Demo data and assumptions. Not real results. (திட்டமிடலுக்கான மாதிரித் தரவு மற்றும் மதிப்பீடு மட்டுமே.)',
     resetBtn: 'இயல்புநிலைக்கு மீட்டமை',
   },
   hi: {
-    heading: 'रूम इम्पैक्ट और यूनिट इकोनॉमिक्स (/impact)',
+    heading: 'लाइव काम और खर्च रिपोर्ट',
     subtitle:
-      'केवल वर्तमान रूम के सर्वर इवेंट लॉग से लिए गए लाइव आंकड़े और संपादन योग्य लागत व मार्जिन अनुमान।',
-    eventsHeading: 'वर्तमान रूम इवेंट लॉग मेट्रिक्स',
-    agreementsCreated: 'बनाए गए समझौते',
-    shareConfirmed: 'एक सत्र में दोनों द्वारा पुष्ट हिस्सा',
-    driftsCaught: 'पकड़े गए ड्रिफ्ट',
-    disputesReplay: 'रीप्ले से सुलझे विवाद',
-    certsGenerated: 'तैयार प्रमाणपत्र',
-    assumptionsHeading: 'संपादन योग्य लागत अनुमान (प्रत्येक फ़ील्ड assumption है)',
-    revenueHeading: 'ठेकेदार राजस्व और मार्जिन परीक्षण',
-    costPerAgreementLabel: 'प्रति समझौता अनुमानित लागत',
-    costPerWorkerMonthLabel: 'प्रति मज़दूर / माह अनुमानित लागत',
-    marginLabel: 'प्रति मज़दूर / माह परिणामी मार्जिन',
-    notice: 'Demo data and assumptions. Not real results. (डेमो डेटा और अनुमान। वास्तविक परिणाम नहीं।)',
+      'इस सत्र में बने काम के समझौते, सुलझे विवाद और प्रमाणपत्रों की लाइव गिनती, साथ ही सरल मासिक खर्च व बचत हिसाब।',
+    eventsHeading: 'इस सत्र की लाइव गतिविधियाँ',
+    agreementsCreated: 'बने काम के समझौते',
+    shareConfirmed: 'दोनों की सहमति से पक्के',
+    driftsCaught: 'पकड़ी गई अनुवाद गलतियाँ',
+    disputesReplay: 'आवाज़ रीप्ले से सुलझे विवाद',
+    certsGenerated: 'बने प्रमाणपत्र',
+    assumptionsHeading: 'मासिक चलाने का खर्च (बदल सकते हैं)',
+    revenueHeading: 'मासिक खर्च बनाम बैंक / पार्टनर शुल्क',
+    costPerAgreementLabel: 'प्रति समझौता चलाने का खर्च',
+    costPerWorkerMonthLabel: 'प्रति मज़दूर मासिक ऐप खर्च',
+    marginLabel: 'प्रति मज़दूर मासिक शुद्ध बचत',
+    notice: 'Demo data and assumptions. Not real results. (योजना बनाने के लिए डेमो डेटा और अनुमान मात्र।)',
     resetBtn: 'डिफ़ॉल्ट रीसेट करें',
   },
 };
@@ -131,7 +131,7 @@ export function ImpactPage({
           <div className="max-w-2xl space-y-1">
             <div className="flex items-center gap-2 text-xs font-extrabold text-amber-800">
               <TrendingUp className="w-4 h-4" />
-              <span className="font-mono-tabular">/impact · Room {roomId}</span>
+              <span className="font-mono-tabular">Live Report · Session {roomId}</span>
             </div>
             <h1 className="text-2xl font-extrabold text-stone-900">
               {C.heading}
@@ -343,7 +343,7 @@ export function ImpactPage({
 
               <div>
                 <label className="block text-xs font-bold text-stone-700 mb-1">
-                  Contractor price ₹ / worker / month (assumption)
+                  Partner / Sponsor Fee ₹ / worker / month (Bank, CSC or Union)
                 </label>
                 <input
                   type="number"

@@ -258,24 +258,54 @@ export function buildProofOfEarningsPdfBlob(params: {
 export function buildSchemeApplicationPdfBlob(params: {
   workerName: string;
   age: number;
+  dateOfBirth?: string;
+  idLast4?: string;
+  addressOrDistrict?: string;
   hasBankAccount: boolean;
+  bankName?: string;
+  branchName?: string;
+  ifscCode?: string;
+  accountLast4?: string;
   estimatedBalance: number;
   selectedScheme: 'pmsby' | 'pmjjby' | 'both';
+  packetPurpose?: 'claim' | 'enrolment';
+  claimReason?: string;
+  incidentDate?: string;
   nomineeName: string;
   nomineeRelation: string;
   submissionChannel: 'office' | 'phone';
-  documents: { label: string; attachedFileName: string | null }[];
+  verifiedDays?: number;
+  totalEarned?: number;
+  workPlace?: string;
+  documents: {
+    label: string;
+    attachedFileName: string | null;
+    extractedNote?: string | null;
+  }[];
   agreementId?: string;
 }): Blob {
   const {
     workerName,
     age,
+    dateOfBirth,
+    idLast4,
+    addressOrDistrict,
     hasBankAccount,
+    bankName,
+    branchName,
+    ifscCode,
+    accountLast4,
     estimatedBalance,
     selectedScheme,
+    packetPurpose = 'claim',
+    claimReason,
+    incidentDate,
     nomineeName,
     nomineeRelation,
     submissionChannel,
+    verifiedDays,
+    totalEarned,
+    workPlace,
     documents,
     agreementId,
   } = params;
@@ -295,95 +325,143 @@ export function buildSchemeApplicationPdfBlob(params: {
       ? 'PMSBY - Pradhan Mantri Suraksha Bima Yojana (Rs. 20/yr Accident Cover)'
       : 'PMJJBY - Pradhan Mantri Jeevan Jyoti Bima Yojana (Rs. 436/yr Life Cover)';
 
+  const formHeading =
+    packetPurpose === 'claim'
+      ? 'ZUBAAN - PM INSURANCE CLAIM & BENEFICIARY FORM PACKET'
+      : 'ZUBAAN - PM INSURANCE ENROLMENT & CONSENT FORM PACKET';
+
+  const maskedAadhaar = idLast4 ? `XXXX-XXXX-${idLast4}` : 'To be verified from original ID';
+  const maskedAccount = accountLast4
+    ? `XXXX-XXXX-${accountLast4}`
+    : hasBankAccount
+    ? 'Active Account (Passbook attached)'
+    : 'No Account Reported';
+
   const rows: { text: string; bold?: boolean; size?: number; gapAfter?: number }[] = [
     {
-      text: 'ZUBAAN - PM INSURANCE SCHEME DRAFT APPLICATION PACKET',
+      text: formHeading,
       bold: true,
       size: 13,
       gapAfter: 4,
     },
     {
-      text: 'Draft Packet for Bank Branch / Common Service Centre (CSC) / Welfare Office Submission',
+      text: 'Auto-Filled from Uploaded Worker Documents for Bank Branch / Insurer / CSC / Welfare Desk',
       size: 9,
       gapAfter: 10,
     },
     {
-      text: `Packet Prepared: ${generatedAt} | Ref ID: ${agreementId || 'ZBN-SCHEME-DRAFT'}`,
+      text: `Packet Prepared: ${generatedAt} | Ref ID: ${agreementId || 'ZBN-SCHEME-DRAFT'} | Purpose: ${packetPurpose === 'claim' ? 'INSURANCE CLAIM SUBMISSION' : 'NEW SCHEME ENROLMENT'}`,
       size: 9,
     },
     {
-      text: `Selected Scheme(s): ${schemeTitle}`,
+      text: `Scheme(s): ${schemeTitle}`,
       bold: true,
       size: 10,
-      gapAfter: 6,
+      gapAfter: 8,
     },
     {
-      text: '1. APPLICANT & BANK READINESS DETAILS',
+      text: '1. INSURED WORKER / APPLICANT DETAILS (FROM UPLOADED ID)',
       bold: true,
       size: 11,
       gapAfter: 4,
     },
     {
-      text: `Applicant Name: ${workerName || 'Worker'} | Age: ${age} years`,
+      text: `Applicant Full Name: ${workerName || 'Worker'} | Age: ${age} years | DOB / YOB: ${dateOfBirth || 'Check ID'}`,
       size: 9,
     },
     {
-      text: `Savings Bank Account Status: ${hasBankAccount ? 'Active Account Reported' : 'No Account Yet (Open Jan Dhan / Savings Account First)'} | Est. Balance: ${fmtRs(estimatedBalance)}`,
+      text: `Masked Govt / Aadhaar ID: ${maskedAadhaar} | District / Address: ${addressOrDistrict || workPlace || 'As per Aadhaar'}`,
       size: 9,
+      gapAfter: 8,
     },
     {
-      text: `Nominee Name: ${nomineeName || 'To be filled at desk'} | Relationship: ${nomineeRelation || 'Family'}`,
-      size: 9,
-    },
-    {
-      text: `Preferred Submission / Delivery Path: ${
-        submissionChannel === 'office'
-          ? 'In-person submission at Bank Branch / CSC / Labour Welfare Office'
-          : 'Toll-Free IVR Assisted Phone Packet + Nearest Bank/CSC Verification'
-      }`,
-      size: 9,
-      gapAfter: 10,
-    },
-    {
-      text: '2. REQUIRED DOCUMENT CHECKLIST & ATTACHED SCANS',
+      text: '2. BANK PAYOUT / AUTO-DEBIT ACCOUNT DETAILS (FROM PASSBOOK)',
       bold: true,
       size: 11,
       gapAfter: 4,
+    },
+    {
+      text: `Bank Name: ${bankName || (hasBankAccount ? 'Savings / Jan Dhan Bank' : 'Open Jan Dhan Account First')} | Branch: ${branchName || 'Home Branch'}`,
+      size: 9,
+    },
+    {
+      text: `IFSC Code: ${ifscCode || 'Verify at Branch'} | Masked A/c No: ${maskedAccount} | Est. Balance: ${fmtRs(estimatedBalance)}`,
+      size: 9,
+      gapAfter: 8,
+    },
+    {
+      text: '3. NOMINEE / BENEFICIARY & WORK RECORD DETAILS',
+      bold: true,
+      size: 11,
+      gapAfter: 4,
+    },
+    {
+      text: `Nominee Full Name: ${nomineeName || 'To be filled at desk'} | Relationship to Worker: ${nomineeRelation || 'Family'}`,
+      bold: true,
+      size: 9,
+    },
+    {
+      text: `Zubaan Verified Work Proof: ${verifiedDays ?? 0} verified work days | Total Recorded Earnings: ${fmtRs(totalEarned ?? 0)} | Site: ${workPlace || 'Recorded'}`,
+      size: 9,
     },
   ];
 
-  documents.forEach((doc, idx) => {
-    const statusText = doc.attachedFileName
-      ? `ATTACHED (${doc.attachedFileName})`
-      : 'PENDING - Bring original & photocopy to desk';
-    for (const line of wrapLine(
-      `${idx + 1}. ${doc.label}: ${statusText}`,
-      88
-    )) {
-      rows.push({ text: line, size: 9 });
-    }
+  if (packetPurpose === 'claim') {
+    rows.push({
+      text: `Claim Event / Ground: ${claimReason || 'Accidental Injury / Disability / Death Claim'} | Date of Incident: ${incidentDate || 'To be filled / attached with medical or police report'}`,
+      size: 9,
+    });
+  }
+
+  rows.push({
+    text: `Submission Path: ${
+      submissionChannel === 'office'
+        ? 'Direct Submission at Bank Branch / CSC / Labour Welfare Office'
+        : 'Toll-Free IVR Assisted Phone Checklist (Press 3) + Bank/CSC Desk Verification'
+    }`,
+    size: 9,
+    gapAfter: 8,
   });
 
   rows.push({
-    text: '3. AUTO-DEBIT & CONSENT ACKNOWLEDGEMENT (AT BANK / CSC DESK)',
+    text: '4. UPLOADED DOCUMENTS & EXTRACTED DATA SUMMARY',
     bold: true,
     size: 11,
     gapAfter: 4,
   });
+
+  documents.forEach((doc, idx) => {
+    const statusText = doc.attachedFileName
+      ? `UPLOADED (${doc.attachedFileName})${doc.extractedNote ? ` -> Extracted: ${doc.extractedNote}` : ''}`
+      : 'PENDING - Bring original & photocopy to Bank / CSC desk';
+    for (const line of wrapLine(`${idx + 1}. ${doc.label}: ${statusText}`, 88)) {
+      rows.push({ text: line, size: 8.5 });
+    }
+  });
+
   rows.push({
-    text: '[ ] Applicant confirms auto-debit consent at the Bank Branch / CSC for annual premium (June-May cycle). Zubaan NEVER collects bank PINs, UPI PINs, or bank OTPs.',
+    text: '5. CLAIM / AUTO-DEBIT DECLARATION & BANK / WELFARE OFFICER VERIFICATION',
+    bold: true,
+    size: 11,
+    gapAfter: 4,
+  });
+  for (const line of wrapLine(
+    '[ ] Applicant / Nominee confirms the above details extracted from uploaded documents match original records. Zubaan NEVER collects bank PINs, UPI PINs, or bank OTPs.',
+    88
+  )) {
+    rows.push({ text: line, size: 8.5 });
+  }
+  rows.push({
+    text: 'Applicant / Nominee Signature or Thumbprint: ___________________   Bank / CSC Officer Stamp & Date: ___________________',
     size: 9,
-    gapAfter: 10,
+    gapAfter: 8,
   });
-  rows.push({
-    text: 'Applicant Signature / Thumbprint: _______________________   Bank / CSC Officer Stamp: _______________________',
-    size: 9,
-    gapAfter: 10,
-  });
-  rows.push({
-    text: 'DISCLAIMER: Information only. Not insurance advice. Zubaan does not sell insurance or file official government applications. Requirements and enrolment rules should be confirmed directly with your bank branch, CSC, or welfare office.',
-    size: 8,
-  });
+  for (const line of wrapLine(
+    'DISCLAIMER: Information & draft preparation only. Not insurance advice. Zubaan does not sell insurance, settle claims, or file official government applications. Confirm final claim/enrolment forms directly with your bank branch, insurer, or CSC.',
+    90
+  )) {
+    rows.push({ text: line, size: 8 });
+  }
 
   const pages: string[][] = [[]];
   let y = 795;

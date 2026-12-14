@@ -49,7 +49,7 @@ const SCREEN_LABELS: Record<StepId, string> = {
   helper: 'Helper Case Desk',
   keypad: 'Feature-Phone IVR Mode',
   lab: 'Back-Translation Drift Lab',
-  impact: 'Room Impact & Unit Economics',
+  impact: 'Live Work & Cost Report',
   statement: 'Read-Only Earnings Statement',
 };
 

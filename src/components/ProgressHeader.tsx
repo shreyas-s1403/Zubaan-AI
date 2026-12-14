@@ -132,7 +132,17 @@ export function ProgressHeader({
             }`}
           >
             <TrendingUp className="w-3.5 h-3.5 text-stone-500" aria-hidden="true" />
-            <span>Impact</span>
+            <span>
+              {workerLang === 'ta'
+                ? 'வேலை & செலவு'
+                : workerLang === 'hi'
+                ? 'काम व खर्च'
+                : workerLang === 'te'
+                ? 'పని & ఖర్చు'
+                : workerLang === 'bn'
+                ? 'কাজ ও খরচ'
+                : 'Live Report'}
+            </span>
           </button>
           <button
             type="button"

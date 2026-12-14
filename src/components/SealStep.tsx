@@ -457,7 +457,13 @@ export function SealStep({
               className="font-extrabold text-amber-800 hover:underline inline-flex items-center gap-1"
             >
               <GitBranch className="w-3.5 h-3.5" />
-              <span>7-Step Ecosystem</span>
+              <span>
+                {workerLang === 'ta'
+                  ? '7-படி பயணம்'
+                  : workerLang === 'hi'
+                  ? '7-कदम यात्रा'
+                  : '7-Step Worker Path'}
+              </span>
             </button>
           </div>
         </section>

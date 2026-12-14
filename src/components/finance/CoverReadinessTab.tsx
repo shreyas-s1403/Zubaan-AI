@@ -4,6 +4,7 @@ import {
   Download,
   FileText,
   FileUp,
+  Loader2,
   Phone,
   ShieldAlert,
   SlidersHorizontal,
@@ -24,6 +25,9 @@ interface CoverReadinessTabProps {
   agreementId?: string;
   workerName: string;
   workerLang: LanguageCode;
+  verifiedDays?: number;
+  totalEarned?: number;
+  workPlace?: string;
   hasMarkedChecked: boolean;
   onMarkCoverChecked: () => void;
   onOpenIvrSimulation?: () => void;
@@ -31,6 +35,127 @@ interface CoverReadinessTabProps {
 
 type SchemeSelection = 'pmsby' | 'pmjjby' | 'both';
 type DeliveryChannel = 'office' | 'phone';
+type PacketPurpose = 'claim' | 'enrolment';
+
+interface ExtractedDocFields {
+  applicantName?: string;
+  age?: number;
+  dateOfBirth?: string;
+  idLast4?: string;
+  bankName?: string;
+  branchName?: string;
+  ifscCode?: string;
+  accountLast4?: string;
+  nomineeName?: string;
+  nomineeRelation?: string;
+  addressOrDistrict?: string;
+  extractedSummary?: string;
+}
+
+interface AttachedDocRecord {
+  fileName: string;
+  extractedNote: string;
+}
+
+function parseLocalTextHints(
+  text: string,
+  fileName: string
+): ExtractedDocFields {
+  const result: ExtractedDocFields = {};
+  const combined = `${fileName}\n${text}`;
+
+  // Try JSON upload first
+  try {
+    const parsed = JSON.parse(text) as Record<string, unknown>;
+    if (parsed && typeof parsed === 'object') {
+      if (typeof parsed.name === 'string' || typeof parsed.applicantName === 'string') {
+        result.applicantName = String(parsed.applicantName || parsed.name).trim();
+      }
+      if (typeof parsed.dob === 'string' || typeof parsed.dateOfBirth === 'string') {
+        result.dateOfBirth = String(parsed.dateOfBirth || parsed.dob).trim();
+      }
+      if (typeof parsed.age === 'number') result.age = Math.round(parsed.age);
+      if (typeof parsed.bankName === 'string') result.bankName = parsed.bankName.trim();
+      if (typeof parsed.branchName === 'string' || typeof parsed.branch === 'string') {
+        result.branchName = String(parsed.branchName || parsed.branch).trim();
+      }
+      if (typeof parsed.ifsc === 'string' || typeof parsed.ifscCode === 'string') {
+        result.ifscCode = String(parsed.ifscCode || parsed.ifsc).trim().toUpperCase();
+      }
+      if (typeof parsed.nomineeName === 'string' || typeof parsed.nominee === 'string') {
+        result.nomineeName = String(parsed.nomineeName || parsed.nominee).trim();
+      }
+      if (typeof parsed.nomineeRelation === 'string' || typeof parsed.relation === 'string') {
+        result.nomineeRelation = String(parsed.nomineeRelation || parsed.relation).trim();
+      }
+      if (typeof parsed.address === 'string' || typeof parsed.district === 'string') {
+        result.addressOrDistrict = String(parsed.address || parsed.district).trim();
+      }
+      const rawAcc = String(parsed.accountLast4 || parsed.account || '').replace(/\D/g, '');
+      if (rawAcc.length >= 4) result.accountLast4 = rawAcc.slice(-4);
+      const rawId = String(parsed.idLast4 || parsed.aadhaar || '').replace(/\D/g, '');
+      if (rawId.length >= 4) result.idLast4 = rawId.slice(-4);
+    }
+  } catch {
+    // Plain text / OCR / filename parsing
+  }
+
+  const ifscMatch = combined.match(/\b([A-Z]{4}0[A-Z0-9]{6})\b/i);
+  if (ifscMatch && !result.ifscCode) {
+    result.ifscCode = ifscMatch[1].toUpperCase();
+  }
+
+  const dobMatch = combined.match(
+    /(?:dob|date of birth|birth)[:\s-]*(\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4}|\d{4})/i
+  );
+  if (dobMatch && !result.dateOfBirth) {
+    result.dateOfBirth = dobMatch[1];
+    const yearMatch = dobMatch[1].match(/(19\d{2}|20[01]\d)/);
+    if (yearMatch && !result.age) {
+      const approxAge = 2026 - Number(yearMatch[1]);
+      if (approxAge >= 18 && approxAge <= 95) result.age = approxAge;
+    }
+  }
+
+  const ageMatch = combined.match(/(?:age)[:\s-]*(\d{2})\b/i);
+  if (ageMatch && !result.age) {
+    result.age = Number(ageMatch[1]);
+  }
+
+  const nameMatch = combined.match(/(?:applicant|name)[:\s-]+([A-Za-z .]{2,40})/i);
+  if (nameMatch && !result.applicantName) {
+    result.applicantName = nameMatch[1].trim();
+  }
+
+  const nomineeMatch = combined.match(/(?:nominee)[:\s-]+([A-Za-z .]{2,40})/i);
+  if (nomineeMatch && !result.nomineeName) {
+    result.nomineeName = nomineeMatch[1].trim();
+  }
+
+  const relMatch = combined.match(/(?:relation|relationship)[:\s-]+([A-Za-z ]{2,25})/i);
+  if (relMatch && !result.nomineeRelation) {
+    result.nomineeRelation = relMatch[1].trim();
+  }
+
+  const bankMatch = combined.match(
+    /\b(State Bank of India|SBI|Indian Bank|IOB|Indian Overseas Bank|Canara Bank|HDFC Bank|ICICI Bank|Axis Bank|Bank of Baroda|PNB|Punjab National Bank|Union Bank)\b/i
+  );
+  if (bankMatch && !result.bankName) {
+    result.bankName = bankMatch[1];
+  }
+
+  const accMatch = combined.match(/(?:a\/c|acct|account)[^\d]{0,12}[xX*]*(\d{4})\b/i);
+  if (accMatch && !result.accountLast4) {
+    result.accountLast4 = accMatch[1];
+  }
+
+  const aadhaarMatch = combined.match(/(?:aadhaar|uid|id)[^\d]{0,12}[xX*\s-]*(\d{4})\b/i);
+  if (aadhaarMatch && !result.idLast4) {
+    result.idLast4 = aadhaarMatch[1];
+  }
+
+  return result;
+}
 
 interface RequiredDocItem {
   id: string;
@@ -49,9 +174,9 @@ const REQUIRED_DOCS: RequiredDocItem[] = [
       hi: 'आधार कार्ड / सरकारी पहचान पत्र',
     },
     hint: {
-      en: 'For identity, age verification, and e-KYC at Bank or CSC',
-      ta: 'அடையாளம் மற்றும் வயது சரிபார்ப்புக்கு (வங்கி / CSC)',
-      hi: 'पहचान और उम्र सत्यापन के लिए (बैंक / CSC)',
+      en: 'Reads Name, Age/DOB, District & last 4 ID digits into PDF',
+      ta: 'பெயர், வயது/பிறந்த தேதி & கடைசி 4 எண்களை PDF-ல் நிரப்பும்',
+      hi: 'नाम, उम्र/जन्मतिथि और अंतिम 4 अंक PDF में भरेगा',
     },
   },
   {
@@ -63,9 +188,9 @@ const REQUIRED_DOCS: RequiredDocItem[] = [
       hi: 'बचत / जन धन बैंक पासबुक का पहला पन्ना',
     },
     hint: {
-      en: 'Required by bank for annual auto-debit (never share PIN or OTP)',
-      ta: 'வருடாந்திர auto-debit க்காக (PIN அல்லது OTP பகிர வேண்டாம்)',
-      hi: 'वार्षिक auto-debit के लिए (पिन या ओटीपी कभी न दें)',
+      en: 'Reads Bank Name, Branch, IFSC & last 4 A/c digits (no PIN/OTP)',
+      ta: 'வங்கி பெயர், கிளை, IFSC & கணக்கு கடைசி 4 இலக்கம் (PIN/OTP இல்லை)',
+      hi: 'बैंक नाम, शाखा, IFSC और खाते के अंतिम 4 अंक (पिन/ओटीपी नहीं)',
     },
   },
   {
@@ -77,32 +202,32 @@ const REQUIRED_DOCS: RequiredDocItem[] = [
       hi: 'नॉमिनी विवरण (जीवनसाथी / माता-पिता / संतान)',
     },
     hint: {
-      en: 'Mandatory so claim money reaches family without court delay',
-      ta: 'இழப்பீட்டுத் தொகை குடும்பத்திற்கு விரைவாகச் சேர அவசியம்',
-      hi: 'क्लेम की राशि परिवार को आसानी से मिलने के लिए जरूरी',
+      en: 'Reads Nominee Name & Relationship for fast family claim payout',
+      ta: 'குடும்ப இழப்பீடு விரைவாகக் கிடைக்க வாரிசு பெயர் சேர்க்கும்',
+      hi: 'परिवार को क्लेम राशि मिलने के लिए नॉमिनी विवरण भरेगा',
     },
   },
   {
     id: 'zubaan_wage_proof',
     schemes: ['pmjjby', 'both'],
     title: {
-      en: 'Age & Informal Work Proof (Zubaan SHA-256 Record)',
-      ta: 'வயது & வேலை ஆதாரம் (ஜுபான் SHA-256 பதிவு)',
-      hi: 'उम्र और कार्य प्रमाण (ज़ुबान SHA-256 रिकॉर्ड)',
+      en: 'Work / Accident / Wage Proof (Zubaan SHA-256 Record)',
+      ta: 'வேலை / விபத்து / கூலி ஆதாரம் (ஜுபான் பதிவு)',
+      hi: 'कार्य / दुर्घटना / मज़दूरी प्रमाण (ज़ुबान रिकॉर्ड)',
     },
     hint: {
-      en: 'Supports PMJJBY age 18–50 eligibility & CSC/Welfare Desk onboarding',
-      ta: 'PMJJBY 18–50 வயது மற்றும் நல வாரியப் பதிவுக்கு உதவும்',
-      hi: 'PMJJBY 18–50 उम्र और कल्याण केंद्र नामांकन में सहायक',
+      en: 'Links verified work days & earnings to support insurance claim',
+      ta: 'உறுதிப்படுத்தப்பட்ட வேலை நாட்கள் & வருமானத்தை இணைக்கும்',
+      hi: 'सत्यापित कार्य दिवस व कमाई को क्लेम फॉर्म से जोड़ेगा',
     },
   },
 ];
 
 const COPY = {
   en: {
-    heading: 'PM Insurance Scheme Mapping & Guided Application',
+    heading: 'PM Insurance Mapping & Auto-Filled Claim Packet',
     subtitle:
-      'Compare PMSBY (accident cover) and PMJJBY (life cover), check bank & balance readiness, attach required documents, and generate a draft application packet PDF for your Bank, CSC, or Labour Office.',
+      'Compare PMSBY (accident cover) and PMJJBY (life cover), upload Aadhaar / Passbook / Nominee docs to auto-read details, and export a pre-filled Claim or Enrolment PDF for your Bank, CSC, or Welfare Office.',
     ageLabel: 'Worker Age (years)',
     hasBankLabel: 'Does the worker have a bank account?',
     yesBank: 'Yes, has bank account',
@@ -115,27 +240,30 @@ const COPY = {
       'Warning: No bank account recorded. Auto-debit for PMSBY/PMJJBY requires an active bank account.',
     lowBalanceWarn:
       'Warning: Estimated balance is below the annual premium needed on the auto-debit date.',
-    walkthroughHeading: 'Guided Walkthrough: Documents -> Draft Application PDF',
+    walkthroughHeading: 'Document Data Extraction -> Pre-Filled Claim / Enrolment PDF',
     walkthroughSub:
-      'Select your scheme, attach or scan the required documents below, and export a pre-filled draft packet to hand in at your Bank Branch, Common Service Centre (CSC), or Welfare Office.',
+      'Upload Aadhaar, Bank Passbook, or Nominee ID scans (images, PDFs, or text). Zubaan pulls the applicant, bank IFSC, and nominee info straight into the downloadable PDF form.',
+    purposeLabel: 'Packet Purpose',
+    purposeClaim: 'Insurance Claim Form (Pre-Filled)',
+    purposeEnrol: 'New Scheme Enrolment Form',
     schemeSelectLabel: '1. Choose Scheme(s) to Map',
     channelLabel: '2. How will the worker submit / receive this packet?',
-    channelOffice: 'Take Printed Draft PDF to Bank / CSC / Govt Welfare Office',
+    channelOffice: 'Take Filled PDF to Bank / Insurer / CSC / Govt Welfare Office',
     channelPhone: 'Toll-Free IVR Phone Delivery (Press 3 on Keypad) + Office Backup',
-    nomineeLabel: '3. Nominee Name & Relationship',
-    docsLabel: '4. Scan / Attach Required Documents (Never share PINs or OTPs)',
-    simulateDocsBtn: 'Simulate Scanned Demo Docs',
-    generatePdfBtn: 'Generate Draft Application Packet (PDF)',
+    nomineeLabel: '3. Extracted / Verified Applicant, Bank & Nominee Info (Auto-Filled into PDF)',
+    docsLabel: '4. Upload / Scan Documents (Info Extracted Automatically)',
+    simulateDocsBtn: 'Simulate Scanned Docs + Auto-Fill',
+    generatePdfBtn: 'Download Filled Insurance Form (PDF)',
     ivrShortcutBtn: 'Try Toll-Free IVR "Press 3" Walkthrough',
     packetReadyMsg:
-      'Draft application PDF downloaded! Take this packet with your original Aadhaar & Passbook to your Bank Branch, CSC, or Welfare Desk.',
+      'Filled insurance PDF downloaded with your uploaded document details! Take this packet with your original Aadhaar & Passbook to your Bank Branch, Insurer, or CSC.',
     disclaimer:
-      'Information only. Not insurance advice. Zubaan does not sell insurance or file official government applications. Confirm final enrolment and terms with your bank or welfare office.',
+      'Information & draft form preparation only. Not insurance advice. Zubaan does not sell insurance, settle claims, or file official government applications. Confirm final claim/enrolment terms directly with your bank or welfare office.',
   },
   ta: {
-    heading: 'பிரதம மந்திரி காப்பீட்டுத் திட்ட வரைபடம் & வழிகாட்டி',
+    heading: 'பிரதம மந்திரி காப்பீட்டுத் திட்டம் & ஆவண நிரப்பப்பட்ட Claim PDF',
     subtitle:
-      'PMSBY (விபத்து காப்பீடு) மற்றும் PMJJBY (ஆயுள் காப்பீடு) தகுதி, வங்கி இருப்பு மற்றும் தேவையான ஆவணங்களைச் சரிபார்த்து வங்கி / CSC / அரசு நல அலுவலகத்திற்கான வரைவு PDF விண்ணப்பத்தை உருவாக்குங்கள்.',
+      'PMSBY (விபத்து) மற்றும் PMJJBY (ஆயுள்) தகுதியைச் சரிபார்த்து, ஆதார் / பாஸ்புக் / வாரிசு ஆவணங்களைப் பதிவேற்றி அதிலுள்ள தகவல்களுடன் கூடிய Claim / விண்ணப்ப PDF பெறுங்கள்.',
     ageLabel: 'தொழிலாளர் வயது',
     hasBankLabel: 'தொழிலாளருக்கு வங்கிக் கணக்கு உள்ளதா?',
     yesBank: 'ஆம், வங்கிக் கணக்கு உள்ளது',
@@ -148,27 +276,30 @@ const COPY = {
       'எச்சரிக்கை: வங்கிக் கணக்கு இல்லை. PMSBY / PMJJBY திட்டங்களுக்கு வங்கிக் கணக்கு அவசியம்.',
     lowBalanceWarn:
       'எச்சரிக்கை: மதிப்பிடப்பட்ட இருப்பு வருடாந்திர தொகையை விடக் குறைவாக உள்ளது.',
-    walkthroughHeading: 'படிப்படியான வழிகாட்டி: ஆவணங்கள் -> விண்ணப்ப வரைவு PDF',
+    walkthroughHeading: 'ஆவணத் தகவல் எடுப்பு -> நிரப்பப்பட்ட Claim / விண்ணப்ப PDF',
     walkthroughSub:
-      'திட்டத்தைத் தேர்ந்தெடுத்து, தேவையான ஆவணங்களைப் பதிவேற்றி, வங்கி / CSC / அரசு அலுவலகத்தில் கொடுக்கத் தயாரான வரைவு PDF பெறவும்.',
+      'ஆதார், வங்கி பாஸ்புக் அல்லது வாரிசு ஆவணத்தைப் பதிவேற்றுங்கள். அதிலுள்ள பெயர், வங்கி IFSC, கணக்கு மற்றும் வாரிசு விவரங்கள் நேரடியாக PDF படிவத்தில் நிரப்பப்படும்.',
+    purposeLabel: 'படிவத்தின் நோக்கம்',
+    purposeClaim: 'காப்பீட்டு இழப்பீட்டுப் படிவம் (Claim Form)',
+    purposeEnrol: 'புதிய திட்டச் சேர்க்கைப் படிவம்',
     schemeSelectLabel: '1. திட்டத்தைத் தேர்வு செய்க',
     channelLabel: '2. விண்ணப்பத்தை எவ்வாறு சமர்ப்பிக்க / பெற விரும்புகிறீர்கள்?',
-    channelOffice: 'PDF நகலை வங்கி / CSC / அரசு நல அலுவலகத்தில் நேரடியாகக் கொடுக்க',
+    channelOffice: 'நிரப்பப்பட்ட PDF நகலை வங்கி / காப்பீட்டு அலுவலகம் / CSC-யில் கொடுக்க',
     channelPhone: 'கட்டணமில்லா IVR தொலைபேசியில் (Press 3) பெற + அலுவலக நகல்',
-    nomineeLabel: '3. வாரிசுதாரர் பெயர் & உறவு',
-    docsLabel: '4. தேவையான ஆவணங்களை ஸ்கேன் / இணைக்கவும் (PIN / OTP கேட்கப்படாது)',
-    simulateDocsBtn: 'மாதிரி ஸ்கேன் ஆவணங்களை நிரப்பு',
-    generatePdfBtn: 'அரசு மாதிரி வரைவு விண்ணப்ப PDF உருவாக்கு',
+    nomineeLabel: '3. ஆவணங்களில் இருந்து எடுக்கப்பட்ட விவரங்கள் (PDF-ல் நிரப்பப்படும்)',
+    docsLabel: '4. ஆவணங்களை ஸ்கேன் / பதிவேற்றுக (தகவல் தானாக எடுக்கப்படும்)',
+    simulateDocsBtn: 'மாதிரி ஸ்கேன் ஆவணங்கள் + தகவல் நிரப்பு',
+    generatePdfBtn: 'நிரப்பப்பட்ட காப்பீட்டு Claim / விண்ணப்ப PDF பதிவிறக்கு',
     ivrShortcutBtn: 'கட்டணமில்லா IVR "Press 3" வழிகாட்டியைப் பார்',
     packetReadyMsg:
-      'வரைவு விண்ணப்ப PDF பதிவிறக்கப்பட்டது! அசல் ஆதார் & பாஸ்புக்குடன் வங்கி, CSC அல்லது நல அலுவலகத்தில் சமர்ப்பிக்கவும்.',
+      'பதிவேற்றிய ஆவணத் தகவல்களுடன் கூடிய காப்பீட்டு PDF பதிவிறக்கப்பட்டது! அசல் ஆதார் & பாஸ்புக்குடன் வங்கி அல்லது நல அலுவலகத்தில் சமர்ப்பிக்கவும்.',
     disclaimer:
       'Information only. Not insurance advice. Zubaan does not sell insurance. (தகவல் மற்றும் வரைவுப் படிவத்திற்கு மட்டுமே; காப்பீட்டு ஆலோசனை அல்லது அதிகாரப்பூர்வ அரசு இணையதளம் அல்ல.)',
   },
   hi: {
-    heading: 'पीएम बीमा योजना मैपिंग और गाइडेड आवेदन पैकेट',
+    heading: 'पीएम बीमा योजना मैपिंग और दस्तावेज़ से भरा Claim PDF',
     subtitle:
-      'PMSBY (दुर्घटना बीमा) और PMJJBY (जीवन बीमा) की पात्रता, बैंक बैलेंस और जरूरी दस्तावेज़ जांचकर बैंक / CSC / सरकारी कल्याण कार्यालय के लिए ड्राफ्ट आवेदन PDF बनाएं।',
+      'PMSBY (दुर्घटना) और PMJJBY (जीवन बीमा) पात्रता जांचें, आधार / पासबुक / नॉमिनी दस्तावेज़ अपलोड करें ताकि उनकी जानकारी सीधे Claim या आवेदन PDF फॉर्म में भर जाए।',
     ageLabel: 'मज़दूर की उम्र (वर्ष)',
     hasBankLabel: 'क्या मज़दूर के पास बैंक खाता है?',
     yesBank: 'हाँ, बैंक खाता है',
@@ -181,22 +312,25 @@ const COPY = {
       'चेतावनी: बैंक खाता नहीं है। PMSBY/PMJJBY के लिए सक्रिय बैंक खाता आवश्यक है।',
     lowBalanceWarn:
       'चेतावनी: अनुमानित बैलेंस वार्षिक प्रीमियम से कम है।',
-    walkthroughHeading: 'मज़दूर गाइड: दस्तावेज़ स्कैन -> ड्राफ्ट आवेदन PDF',
+    walkthroughHeading: 'दस्तावेज़ से डेटा निकालना -> भरा हुआ Claim / आवेदन PDF',
     walkthroughSub:
-      'योजना चुनें, आवश्यक दस्तावेज़ संलग्न करें और बैंक शाखा / CSC / कल्याण कार्यालय में जमा करने के लिए तैयार ड्राफ्ट PDF डाउनलोड करें।',
+      'आधार, पासबुक या नॉमिनी आईडी अपलोड करें। नाम, बैंक IFSC, खाता अंतिम 4 अंक और नॉमिनी विवरण स्वतः डाउनलोड होने वाले PDF फॉर्म में भर जाएंगे।',
+    purposeLabel: 'फॉर्म का उद्देश्य',
+    purposeClaim: 'बीमा क्लेम फॉर्म (Claim Packet)',
+    purposeEnrol: 'नया बीमा नामांकन फॉर्म',
     schemeSelectLabel: '1. योजना चुनें',
-    channelLabel: '2. आवेदन जमा करने / पाने का तरीका चुनें',
-    channelOffice: 'ड्राफ्ट PDF लेकर बैंक / CSC / सरकारी कल्याण कार्यालय जाएं',
+    channelLabel: '2. फॉर्म जमा करने / पाने का तरीका चुनें',
+    channelOffice: 'भरा हुआ PDF बैंक / बीमा कार्यालय / CSC केंद्र में जमा करें',
     channelPhone: 'टोल-फ्री IVR (Press 3) से फ़ोन पर प्राप्त करें + कार्यालय बैकअप',
-    nomineeLabel: '3. नॉमिनी का नाम और रिश्ता',
-    docsLabel: '4. जरूरी दस्तावेज़ स्कैन / संलग्न करें (पिन या ओटीपी कभी न दें)',
-    simulateDocsBtn: 'डेमो स्कैन दस्तावेज़ भरें',
-    generatePdfBtn: 'बैंक / सरकारी प्रारूप ड्राफ्ट PDF बनाएं',
+    nomineeLabel: '3. दस्तावेज़ों से निकाली गई जानकारी (PDF में ऑटो-भरी जाएगी)',
+    docsLabel: '4. दस्तावेज़ स्कैन / अपलोड करें (जानकारी स्वतः पढ़ी जाएगी)',
+    simulateDocsBtn: 'डेमो स्कैन दस्तावेज़ + ऑटो-फ़िल चलाएं',
+    generatePdfBtn: 'भरा हुआ बीमा Claim / आवेदन PDF डाउनलोड करें',
     ivrShortcutBtn: 'टोल-फ्री IVR "Press 3" डेमो चलाएं',
     packetReadyMsg:
-      'ड्राफ्ट आवेदन PDF डाउनलोड हो गया! इसे मूल आधार और पासबुक के साथ बैंक, CSC या कल्याण केंद्र पर ले जाएं।',
+      'अपलोड किए गए दस्तावेज़ों की जानकारी के साथ बीमा PDF डाउनलोड हो गया! मूल आधार व पासबुक के साथ बैंक या CSC केंद्र ले जाएं।',
     disclaimer:
-      'Information only. Not insurance advice. Zubaan does not sell insurance. (केवल जानकारी और ड्राफ्ट सहायता के लिए; ज़ुबान बीमा नहीं बेचता।)',
+      'Information only. Not insurance advice. Zubaan does not sell insurance. (केवल जानकारी और ड्राफ्ट फॉर्म सहायता के लिए; ज़ुबान बीमा नहीं बेचता।)',
   },
 };
 
@@ -204,6 +338,9 @@ export function CoverReadinessTab({
   agreementId,
   workerName,
   workerLang,
+  verifiedDays = 0,
+  totalEarned = 0,
+  workPlace = '',
   hasMarkedChecked,
   onMarkCoverChecked,
   onOpenIvrSimulation,
@@ -221,13 +358,35 @@ export function CoverReadinessTab({
   );
   const [showEditConstants, setShowEditConstants] = useState(false);
 
-  // Scheme mapping & guided application state
+  // Scheme mapping & extracted document form state
   const [selectedScheme, setSelectedScheme] = useState<SchemeSelection>('both');
+  const [packetPurpose, setPacketPurpose] = useState<PacketPurpose>('claim');
   const [submissionChannel, setSubmissionChannel] =
     useState<DeliveryChannel>('office');
+
+  const [applicantName, setApplicantName] = useState<string>(workerName || 'Worker');
+  const [dateOfBirth, setDateOfBirth] = useState<string>('');
+  const [idLast4, setIdLast4] = useState<string>('');
+  const [addressOrDistrict, setAddressOrDistrict] = useState<string>(workPlace || '');
+  const [bankName, setBankName] = useState<string>('');
+  const [branchName, setBranchName] = useState<string>('');
+  const [ifscCode, setIfscCode] = useState<string>('');
+  const [accountLast4, setAccountLast4] = useState<string>('');
   const [nomineeName, setNomineeName] = useState<string>('Lakshmi');
   const [nomineeRelation, setNomineeRelation] = useState<string>('Spouse');
-  const [attachedDocs, setAttachedDocs] = useState<Record<string, string>>({});
+  const [claimReason, setClaimReason] = useState<string>(
+    'Worksite accident / disability / life benefit claim'
+  );
+  const [incidentDate, setIncidentDate] = useState<string>('');
+
+  const [attachedDocs, setAttachedDocs] = useState<
+    Record<string, AttachedDocRecord>
+  >({});
+  const [extractingDocId, setExtractingDocId] = useState<string | null>(null);
+  const [extractNotice, setExtractNotice] = useState<string | null>(null);
+  const [autoFilledFields, setAutoFilledFields] = useState<Set<string>>(
+    () => new Set()
+  );
   const [packetGenerated, setPacketGenerated] = useState(false);
 
   const pmsbyAgeOk =
@@ -251,44 +410,245 @@ export function CoverReadinessTab({
     (d) => Boolean(attachedDocs[d.id])
   ).length;
 
-  const handleAttachDoc = (docId: string, file: File | undefined) => {
+  const applyExtractedFields = (fields: ExtractedDocFields): string[] => {
+    const filledKeys: string[] = [];
+    if (fields.applicantName) {
+      setApplicantName(fields.applicantName);
+      filledKeys.push('applicantName');
+    }
+    if (fields.age && fields.age >= 1 && fields.age <= 110) {
+      setAge(fields.age);
+      filledKeys.push('age');
+    }
+    if (fields.dateOfBirth) {
+      setDateOfBirth(fields.dateOfBirth);
+      filledKeys.push('dateOfBirth');
+    }
+    if (fields.idLast4) {
+      setIdLast4(fields.idLast4);
+      filledKeys.push('idLast4');
+    }
+    if (fields.addressOrDistrict) {
+      setAddressOrDistrict(fields.addressOrDistrict);
+      filledKeys.push('addressOrDistrict');
+    }
+    if (fields.bankName) {
+      setBankName(fields.bankName);
+      setHasBankAccount(true);
+      filledKeys.push('bankName');
+    }
+    if (fields.branchName) {
+      setBranchName(fields.branchName);
+      filledKeys.push('branchName');
+    }
+    if (fields.ifscCode) {
+      setIfscCode(fields.ifscCode);
+      setHasBankAccount(true);
+      filledKeys.push('ifscCode');
+    }
+    if (fields.accountLast4) {
+      setAccountLast4(fields.accountLast4);
+      setHasBankAccount(true);
+      filledKeys.push('accountLast4');
+    }
+    if (fields.nomineeName) {
+      setNomineeName(fields.nomineeName);
+      filledKeys.push('nomineeName');
+    }
+    if (fields.nomineeRelation) {
+      setNomineeRelation(fields.nomineeRelation);
+      filledKeys.push('nomineeRelation');
+    }
+    if (filledKeys.length > 0) {
+      setAutoFilledFields((prev) => {
+        const next = new Set(prev);
+        filledKeys.forEach((k) => next.add(k));
+        return next;
+      });
+    }
+    return filledKeys;
+  };
+
+  const handleAttachDoc = async (docId: string, file: File | undefined) => {
     if (!file) return;
-    setAttachedDocs((prev) => ({ ...prev, [docId]: file.name }));
-    onMarkCoverChecked();
+    setExtractingDocId(docId);
+    setExtractNotice(null);
+
+    let localHints: ExtractedDocFields = {};
+    let textContent = '';
+    let base64Data = '';
+
+    try {
+      const isTextLike =
+        file.type.startsWith('text/') ||
+        /\.(txt|json|csv|md)$/i.test(file.name);
+
+      if (isTextLike) {
+        textContent = await file.text();
+        localHints = parseLocalTextHints(textContent, file.name);
+      } else {
+        localHints = parseLocalTextHints('', file.name);
+        const dataUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ''));
+          reader.onerror = () => reject(new Error('Could not read file.'));
+          reader.readAsDataURL(file);
+        });
+        const commaIdx = dataUrl.indexOf(',');
+        base64Data = commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : '';
+      }
+
+      const locallyFilled = applyExtractedFields(localHints);
+      let serverFields: ExtractedDocFields = {};
+      let serverWarning = '';
+
+      if (base64Data || textContent) {
+        try {
+          const res = await fetch('/api/extract-scheme-doc', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              docType: docId,
+              fileName: file.name,
+              mimeType: file.type || (textContent ? 'text/plain' : 'image/jpeg'),
+              base64Data: base64Data || undefined,
+              textContent: textContent || undefined,
+            }),
+          });
+          const payload = (await res.json().catch(() => ({}))) as {
+            extracted?: ExtractedDocFields;
+            error?: string;
+            errorCode?: string;
+          };
+          if (res.ok && payload.extracted) {
+            serverFields = payload.extracted;
+          } else if (payload.errorCode === 'NO_API_KEY') {
+            serverWarning =
+              'Uploaded file attached. Add a server GEMINI_API_KEY for automatic OCR of photo/PDF scans, or edit/verify fields below before downloading PDF.';
+          } else if (payload.error) {
+            serverWarning = payload.error;
+          }
+        } catch {
+          serverWarning =
+            'Document attached locally. Verify the extracted fields below before downloading PDF.';
+        }
+      }
+
+      const merged = { ...localHints, ...serverFields };
+      const allFilled = Array.from(
+        new Set([...locallyFilled, ...applyExtractedFields(serverFields)])
+      );
+
+      const noteParts: string[] = [];
+      if (merged.applicantName) noteParts.push(`Name: ${merged.applicantName}`);
+      if (merged.age) noteParts.push(`Age: ${merged.age}`);
+      if (merged.idLast4) noteParts.push(`ID ••••${merged.idLast4}`);
+      if (merged.bankName) noteParts.push(merged.bankName);
+      if (merged.ifscCode) noteParts.push(`IFSC ${merged.ifscCode}`);
+      if (merged.accountLast4) noteParts.push(`A/c ••••${merged.accountLast4}`);
+      if (merged.nomineeName) noteParts.push(`Nominee: ${merged.nomineeName}`);
+
+      const summaryNote =
+        merged.extractedSummary ||
+        (noteParts.length > 0
+          ? noteParts.join(' · ')
+          : allFilled.length > 0
+          ? `${allFilled.length} fields auto-filled`
+          : 'File attached (verify details below)');
+
+      setAttachedDocs((prev) => ({
+        ...prev,
+        [docId]: { fileName: file.name, extractedNote: summaryNote },
+      }));
+
+      if (noteParts.length > 0) {
+        setExtractNotice(`Auto-filled from "${file.name}": ${noteParts.join(' · ')}`);
+      } else if (serverWarning) {
+        setExtractNotice(serverWarning);
+      }
+    } finally {
+      setExtractingDocId(null);
+      onMarkCoverChecked();
+    }
   };
 
   const handleSimulateAllDocs = () => {
+    const cleanWorker = workerName || 'Selvam M';
+    const demoFields: ExtractedDocFields = {
+      applicantName: cleanWorker,
+      age: 34,
+      dateOfBirth: '14-06-1992',
+      idLast4: '7391',
+      addressOrDistrict: workPlace || 'Thiruvanmiyur, Chennai, Tamil Nadu',
+      bankName: 'Indian Bank',
+      branchName: 'Thiruvanmiyur Branch',
+      ifscCode: 'IDIB000T024',
+      accountLast4: '4821',
+      nomineeName: nomineeName || 'Lakshmi',
+      nomineeRelation: nomineeRelation || 'Spouse',
+    };
+    applyExtractedFields(demoFields);
+
     setAttachedDocs({
-      aadhaar_id: `${workerName.toLowerCase() || 'worker'}-aadhaar-scan.jpg`,
-      bank_passbook: 'savings-passbook-front.jpg',
-      nominee_id: `${nomineeName.toLowerCase() || 'nominee'}-id-scan.jpg`,
-      zubaan_wage_proof: `${agreementId || 'ZBN-2026'}-sha256-record.pdf`,
+      aadhaar_id: {
+        fileName: `${cleanWorker.toLowerCase().replace(/\s+/g, '-')}-aadhaar-scan.jpg`,
+        extractedNote: `Name: ${cleanWorker} · Age 34 · ID ••••7391`,
+      },
+      bank_passbook: {
+        fileName: 'indian-bank-passbook-front.jpg',
+        extractedNote: 'Indian Bank · IFSC IDIB000T024 · A/c ••••4821',
+      },
+      nominee_id: {
+        fileName: `${(nomineeName || 'lakshmi').toLowerCase().replace(/\s+/g, '-')}-nominee-id.jpg`,
+        extractedNote: `Nominee: ${nomineeName || 'Lakshmi'} (${nomineeRelation || 'Spouse'})`,
+      },
+      zubaan_wage_proof: {
+        fileName: `${agreementId || 'ZBN-2026'}-sha256-record.pdf`,
+        extractedNote: `${verifiedDays} verified days · ₹${totalEarned} earned`,
+      },
     });
+    setExtractNotice(
+      `Demo scan data extracted into form: ${cleanWorker}, Age 34, ID ••••7391, Indian Bank (IDIB000T024 · ••••4821), Nominee ${nomineeName || 'Lakshmi'}.`
+    );
     onMarkCoverChecked();
   };
 
   const handleDownloadSchemePdf = () => {
     const blob = buildSchemeApplicationPdfBlob({
-      workerName,
+      workerName: applicantName || workerName,
       age,
+      dateOfBirth,
+      idLast4,
+      addressOrDistrict,
       hasBankAccount,
+      bankName,
+      branchName,
+      ifscCode,
+      accountLast4,
       estimatedBalance,
       selectedScheme,
+      packetPurpose,
+      claimReason,
+      incidentDate,
       nomineeName,
       nomineeRelation,
       submissionChannel,
+      verifiedDays,
+      totalEarned,
+      workPlace,
       documents: filteredDocs.map((d) => ({
         label: d.title.en,
-        attachedFileName: attachedDocs[d.id] || null,
+        attachedFileName: attachedDocs[d.id]?.fileName || null,
+        extractedNote: attachedDocs[d.id]?.extractedNote || null,
       })),
       agreementId,
     });
-    const safeName = (workerName || 'worker')
+    const safeName = (applicantName || workerName || 'worker')
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-');
     triggerPdfDownload(
       blob,
-      `Zubaan-${selectedScheme.toUpperCase()}-Draft-Application-${safeName}.pdf`
+      `Zubaan-${selectedScheme.toUpperCase()}-${packetPurpose === 'claim' ? 'Claim' : 'Application'}-${safeName}.pdf`
     );
     setPacketGenerated(true);
     onMarkCoverChecked();
@@ -566,6 +926,36 @@ export function CoverReadinessTab({
             </button>
           </div>
 
+          <div className="space-y-1.5">
+            <div className="text-xs font-bold text-stone-700">
+              {C.purposeLabel}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setPacketPurpose('claim')}
+                className={`min-h-[44px] px-3 rounded-xl border text-xs font-extrabold transition-colors ${
+                  packetPurpose === 'claim'
+                    ? 'border-amber-700 bg-amber-600 text-white'
+                    : 'border-stone-200 bg-[#FAF8F4] text-stone-800 hover:border-stone-400'
+                }`}
+              >
+                {C.purposeClaim}
+              </button>
+              <button
+                type="button"
+                onClick={() => setPacketPurpose('enrolment')}
+                className={`min-h-[44px] px-3 rounded-xl border text-xs font-extrabold transition-colors ${
+                  packetPurpose === 'enrolment'
+                    ? 'border-stone-900 bg-stone-900 text-white'
+                    : 'border-stone-200 bg-[#FAF8F4] text-stone-800 hover:border-stone-400'
+                }`}
+              >
+                {C.purposeEnrol}
+              </button>
+            </div>
+          </div>
+
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {/* Step 1: Scheme Selection */}
             <div className="space-y-2">
@@ -628,83 +1018,250 @@ export function CoverReadinessTab({
             </div>
           </div>
 
-          {/* Step 3: Nominee Details */}
-          <div className="space-y-1.5">
-            <div className="text-xs font-bold text-stone-700">
-              {C.nomineeLabel}
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <input
-                type="text"
-                aria-label="Nominee Name"
-                value={nomineeName}
-                onChange={(e) => setNomineeName(e.target.value)}
-                placeholder="Nominee Full Name"
-                className="min-h-[46px] rounded-xl border border-stone-300 px-3.5 text-sm font-bold text-stone-900"
-              />
-              <input
-                type="text"
-                aria-label="Nominee Relationship"
-                value={nomineeRelation}
-                onChange={(e) => setNomineeRelation(e.target.value)}
-                placeholder="Relationship (e.g. Spouse, Mother)"
-                className="min-h-[46px] rounded-xl border border-stone-300 px-3.5 text-sm font-bold text-stone-900"
-              />
-            </div>
-          </div>
-
-          {/* Step 4: Document Scan / Upload Checklist */}
+          {/* Step 3: Upload Documents First or Review Extracted Info */}
           <div className="space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold text-stone-700">
                 {C.docsLabel}
               </span>
               <span className="text-xs font-extrabold tabular-nums text-emerald-800">
-                {attachedCount} / {filteredDocs.length} attached
+                {attachedCount} / {filteredDocs.length} uploaded
               </span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {filteredDocs.map((doc) => {
-                const fileName = attachedDocs[doc.id];
+                const record = attachedDocs[doc.id];
+                const isReading = extractingDocId === doc.id;
                 return (
                   <div
                     key={doc.id}
                     className={`rounded-2xl border p-3.5 flex items-center justify-between gap-3 transition-colors ${
-                      fileName
+                      record
                         ? 'border-emerald-300 bg-emerald-50/50'
                         : 'border-stone-200 bg-[#FAF8F4]'
                     }`}
                   >
                     <div className="min-w-0 space-y-0.5">
                       <div className="flex items-center gap-1.5 text-xs font-extrabold text-stone-900">
-                        {fileName ? (
+                        {isReading ? (
+                          <Loader2 className="w-4 h-4 text-amber-700 animate-spin shrink-0" />
+                        ) : record ? (
                           <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
                         ) : (
                           <FileText className="w-4 h-4 text-stone-500 shrink-0" />
                         )}
                         <span className="truncate">{doc.title[langBucket]}</span>
                       </div>
-                      <div className="text-[11px] text-stone-600 line-clamp-1">
-                        {fileName ? `Attached: ${fileName}` : doc.hint[langBucket]}
+                      <div className="text-[11px] text-stone-700 line-clamp-2">
+                        {isReading
+                          ? 'Reading info from uploaded document...'
+                          : record
+                          ? `${record.fileName} · ${record.extractedNote}`
+                          : doc.hint[langBucket]}
                       </div>
                     </div>
 
                     <label className="min-h-[40px] px-3 rounded-xl border border-stone-300 bg-white hover:border-amber-600 text-xs font-extrabold text-stone-900 flex items-center gap-1.5 cursor-pointer shrink-0">
                       <FileUp className="w-3.5 h-3.5 text-amber-800" />
-                      <span>{fileName ? 'Replace' : 'Scan'}</span>
+                      <span>{record ? 'Replace' : 'Scan'}</span>
                       <input
                         type="file"
-                        accept="image/*,.pdf"
-                        onChange={(e) =>
-                          handleAttachDoc(doc.id, e.target.files?.[0])
-                        }
+                        accept="image/*,.pdf,.txt,.json,.csv"
+                        onChange={(e) => {
+                          void handleAttachDoc(doc.id, e.target.files?.[0]);
+                        }}
                         className="sr-only"
                       />
                     </label>
                   </div>
                 );
               })}
+            </div>
+
+            {extractNotice && (
+              <div className="rounded-2xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-bold text-amber-950">
+                {extractNotice}
+              </div>
+            )}
+          </div>
+
+          {/* Extracted / Auto-Filled Fields Placed Straight into the PDF */}
+          <div className="rounded-2xl border border-stone-200 bg-[#FAF8F4] p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-extrabold text-stone-900">
+                {C.nomineeLabel}
+              </div>
+              {autoFilledFields.size > 0 && (
+                <span className="text-[11px] font-extrabold text-emerald-800">
+                  {autoFilledFields.size} fields auto-filled from uploads
+                </span>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+              <div>
+                <label className="block font-bold text-stone-700 mb-1">
+                  Applicant Name {autoFilledFields.has('applicantName') ? '✓' : ''}
+                </label>
+                <input
+                  type="text"
+                  value={applicantName}
+                  onChange={(e) => setApplicantName(e.target.value)}
+                  placeholder="Full Name"
+                  className="w-full min-h-[42px] rounded-xl border border-stone-300 bg-white px-3 font-bold text-stone-900"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-stone-700 mb-1">
+                  DOB / Year {autoFilledFields.has('dateOfBirth') ? '✓' : ''}
+                </label>
+                <input
+                  type="text"
+                  value={dateOfBirth}
+                  onChange={(e) => setDateOfBirth(e.target.value)}
+                  placeholder="DD-MM-YYYY"
+                  className="w-full min-h-[42px] rounded-xl border border-stone-300 bg-white px-3 font-bold text-stone-900 tabular-nums"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-stone-700 mb-1">
+                  ID Last 4 Digits {autoFilledFields.has('idLast4') ? '✓' : ''}
+                </label>
+                <input
+                  type="text"
+                  maxLength={4}
+                  value={idLast4}
+                  onChange={(e) => setIdLast4(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                  placeholder="e.g. 7391"
+                  className="w-full min-h-[42px] rounded-xl border border-stone-300 bg-white px-3 font-bold text-stone-900 tabular-nums"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-stone-700 mb-1">
+                  District / Address {autoFilledFields.has('addressOrDistrict') ? '✓' : ''}
+                </label>
+                <input
+                  type="text"
+                  value={addressOrDistrict}
+                  onChange={(e) => setAddressOrDistrict(e.target.value)}
+                  placeholder="District / Place"
+                  className="w-full min-h-[42px] rounded-xl border border-stone-300 bg-white px-3 font-bold text-stone-900"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-stone-700 mb-1">
+                  Bank Name {autoFilledFields.has('bankName') ? '✓' : ''}
+                </label>
+                <input
+                  type="text"
+                  value={bankName}
+                  onChange={(e) => setBankName(e.target.value)}
+                  placeholder="e.g. Indian Bank"
+                  className="w-full min-h-[42px] rounded-xl border border-stone-300 bg-white px-3 font-bold text-stone-900"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-stone-700 mb-1">
+                  IFSC Code {autoFilledFields.has('ifscCode') ? '✓' : ''}
+                </label>
+                <input
+                  type="text"
+                  value={ifscCode}
+                  onChange={(e) => setIfscCode(e.target.value.toUpperCase())}
+                  placeholder="e.g. IDIB000T024"
+                  className="w-full min-h-[42px] rounded-xl border border-stone-300 bg-white px-3 font-bold text-stone-900 font-mono-tabular"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-stone-700 mb-1">
+                  Bank Branch {autoFilledFields.has('branchName') ? '✓' : ''}
+                </label>
+                <input
+                  type="text"
+                  value={branchName}
+                  onChange={(e) => setBranchName(e.target.value)}
+                  placeholder="Branch Name"
+                  className="w-full min-h-[42px] rounded-xl border border-stone-300 bg-white px-3 font-bold text-stone-900"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-stone-700 mb-1">
+                  A/c Last 4 Digits {autoFilledFields.has('accountLast4') ? '✓' : ''}
+                </label>
+                <input
+                  type="text"
+                  maxLength={4}
+                  value={accountLast4}
+                  onChange={(e) => setAccountLast4(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                  placeholder="e.g. 4821"
+                  className="w-full min-h-[42px] rounded-xl border border-stone-300 bg-white px-3 font-bold text-stone-900 tabular-nums"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block font-bold text-stone-700 mb-1">
+                  Nominee Name {autoFilledFields.has('nomineeName') ? '✓' : ''}
+                </label>
+                <input
+                  type="text"
+                  aria-label="Nominee Name"
+                  value={nomineeName}
+                  onChange={(e) => setNomineeName(e.target.value)}
+                  placeholder="Nominee Full Name"
+                  className="w-full min-h-[42px] rounded-xl border border-stone-300 bg-white px-3 font-bold text-stone-900"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block font-bold text-stone-700 mb-1">
+                  Nominee Relationship {autoFilledFields.has('nomineeRelation') ? '✓' : ''}
+                </label>
+                <input
+                  type="text"
+                  aria-label="Nominee Relationship"
+                  value={nomineeRelation}
+                  onChange={(e) => setNomineeRelation(e.target.value)}
+                  placeholder="Relationship (e.g. Spouse, Mother)"
+                  className="w-full min-h-[42px] rounded-xl border border-stone-300 bg-white px-3 font-bold text-stone-900"
+                />
+              </div>
+
+              {packetPurpose === 'claim' && (
+                <>
+                  <div className="sm:col-span-2 lg:col-span-3">
+                    <label className="block font-bold text-stone-700 mb-1">
+                      Claim Reason (Injury / Disability / Death Benefit)
+                    </label>
+                    <input
+                      type="text"
+                      value={claimReason}
+                      onChange={(e) => setClaimReason(e.target.value)}
+                      placeholder="Describe claim type"
+                      className="w-full min-h-[42px] rounded-xl border border-stone-300 bg-white px-3 font-bold text-stone-900"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-stone-700 mb-1">
+                      Incident Date
+                    </label>
+                    <input
+                      type="text"
+                      value={incidentDate}
+                      onChange={(e) => setIncidentDate(e.target.value)}
+                      placeholder="DD-MM-YYYY"
+                      className="w-full min-h-[42px] rounded-xl border border-stone-300 bg-white px-3 font-bold text-stone-900 tabular-nums"
+                    />
+                  </div>
+                </>
+              )}
             </div>
           </div>
 

@@ -163,8 +163,8 @@ export const UI_COPY: Record<LanguageCode, UiCopy> = {
         subtitle: '20 மாதிரி ஒப்பந்தங்களில் மொழிபெயர்ப்பு பிழைகளைக் கண்டறியவும்.',
       },
       impact: {
-        title: 'அறை தாக்கம் & செலவு கணக்கு (/impact)',
-        subtitle: 'தற்போதைய அறையின் நிகழ்வுகள் மற்றும் செலவு அனுமானங்கள்.',
+        title: 'நேரடி வேலை & செலவு அறிக்கை',
+        subtitle: 'இந்த அறையின் நேரடி பதிவுகள் மற்றும் மாதச் செலவுக் கணக்கு.',
       },
       statement: {
         title: 'கடன் வழங்குநர் வருமானச் சான்று',
@@ -302,8 +302,8 @@ export const UI_COPY: Record<LanguageCode, UiCopy> = {
         subtitle: 'Run deterministic drift checks across 20 sample deals.',
       },
       impact: {
-        title: 'Room Impact & Unit Economics (/impact)',
-        subtitle: 'Metrics from this room’s event log plus editable assumptions.',
+        title: 'Live Work & Cost Report',
+        subtitle: 'Live work deals from this session plus monthly cost calculator.',
       },
       statement: {
         title: 'Read-Only Earnings Statement',
@@ -436,8 +436,8 @@ export const UI_COPY: Record<LanguageCode, UiCopy> = {
         subtitle: '20 नमूना सौदों पर अनुवाद त्रुटि जांच चलाएं।',
       },
       impact: {
-        title: 'रूम इम्पैक्ट और लागत गणना (/impact)',
-        subtitle: 'वर्तमान रूम के इवेंट लॉग से लाइव आंकड़े और लागत अनुमान।',
+        title: 'लाइव काम और खर्च रिपोर्ट',
+        subtitle: 'इस सत्र के लाइव काम के आंकड़े और मासिक खर्च हिसाब।',
       },
       statement: {
         title: 'रीड-ओनली कमाई स्टेटमेंट',
@@ -569,8 +569,8 @@ export const UI_COPY: Record<LanguageCode, UiCopy> = {
         subtitle: '20 నమూనా ఒప్పందాలపై అనువాద లోపాలను తనిఖీ చేయండి.',
       },
       impact: {
-        title: 'రూమ్ ఇంపాక్ట్ & ఖర్చుల గణన (/impact)',
-        subtitle: 'ప్రస్తుత రూమ్ ఈవెంట్ లాగ్ ఆధారిత మెట్రిక్స్.',
+        title: 'లైవ్ పని & ఖర్చు నివేదిక',
+        subtitle: 'ఈ సెషన్‌లో నమోదైన పనులు మరియు నెలవారీ ఖర్చు వివరాలు.',
       },
       statement: {
         title: 'రీడ్-ఓన్లీ ఆదాయ పత్రం',
@@ -701,8 +701,8 @@ export const UI_COPY: Record<LanguageCode, UiCopy> = {
         subtitle: '২০টি নমুনা চুক্তিতে অনুবাদ ত্রুটি যাচাই করুন।',
       },
       impact: {
-        title: 'রুম ইমপ্যাক্ট ও খরচ হিসাব (/impact)',
-        subtitle: 'বর্তমান রুমের ইভেন্ট লগ থেকে সরাসরি মেট্রিক্স।',
+        title: 'লাইভ কাজ ও খরচ রিপোর্ট',
+        subtitle: 'এই সেশনের আসল কাজের হিসাব ও মাসিক খরচ গণনা।',
       },
       statement: {
         title: 'রিড-অনলি আয়ের বিবরণী',

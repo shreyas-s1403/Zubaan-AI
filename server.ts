@@ -148,7 +148,7 @@ const updateDealTermsDeclaration: FunctionDeclaration = {
 
 async function startServer() {
   const app = express();
-  app.use(express.json());
+  app.use(express.json({ limit: '10mb' }));
 
   app.get('/api/live/status', (_req, res) => {
     const key = process.env.GEMINI_API_KEY?.trim();
@@ -241,6 +241,158 @@ async function startServer() {
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : 'TTS generation failed.';
+      res.status(500).json({ error: msg });
+    }
+  });
+
+  app.post('/api/extract-scheme-doc', async (req, res) => {
+    const apiKey = process.env.GEMINI_API_KEY?.trim();
+    if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
+      res.status(503).json({
+        errorCode: 'NO_API_KEY',
+        error:
+          'GEMINI_API_KEY is not configured on the server. Using local text/manual form fields instead.',
+      });
+      return;
+    }
+
+    const docType =
+      typeof req.body?.docType === 'string' ? req.body.docType.trim() : 'document';
+    const fileName =
+      typeof req.body?.fileName === 'string' ? req.body.fileName.trim() : 'upload';
+    const mimeType =
+      typeof req.body?.mimeType === 'string' ? req.body.mimeType.trim() : '';
+    const base64Data =
+      typeof req.body?.base64Data === 'string' ? req.body.base64Data.trim() : '';
+    const textContent =
+      typeof req.body?.textContent === 'string'
+        ? req.body.textContent.trim().slice(0, 12000)
+        : '';
+
+    if (!base64Data && !textContent) {
+      res.status(400).json({ error: 'Uploaded file content is required.' });
+      return;
+    }
+
+    try {
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: {
+          headers: {
+            'User-Agent': 'aistudio-build',
+          },
+        },
+      });
+
+      const promptText = `You are extracting non-sensitive fields from an Indian worker's uploaded "${docType}" document (filename: ${fileName}) to pre-fill a PMSBY / PMJJBY insurance enrolment or claim packet.
+STRICT PRIVACY RULES:
+- For Aadhaar, Voter ID, or Bank Account numbers, return ONLY the last 4 digits (e.g. "7391"), NEVER the full number.
+- Do not invent values that are not present in the document. Leave missing fields as empty strings or null.
+- If dateOfBirth or year of birth is visible, also compute approximate age in years as an integer relative to 2026 if possible.`;
+
+      const parts: Array<
+        | { text: string }
+        | { inlineData: { mimeType: string; data: string } }
+      > = [{ text: promptText }];
+
+      if (base64Data && mimeType) {
+        parts.push({
+          inlineData: {
+            mimeType,
+            data: base64Data,
+          },
+        });
+      }
+      if (textContent) {
+        parts.push({
+          text: `Document text content:\n${textContent}`,
+        });
+      }
+
+      const response = await ai.models.generateContent({
+        model: 'gemini-4-hydrogen',
+        contents: { parts },
+        config: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              applicantName: { type: Type.STRING },
+              age: { type: Type.INTEGER },
+              dateOfBirth: { type: Type.STRING },
+              idLast4: { type: Type.STRING },
+              bankName: { type: Type.STRING },
+              branchName: { type: Type.STRING },
+              ifscCode: { type: Type.STRING },
+              accountLast4: { type: Type.STRING },
+              nomineeName: { type: Type.STRING },
+              nomineeRelation: { type: Type.STRING },
+              addressOrDistrict: { type: Type.STRING },
+              extractedSummary: { type: Type.STRING },
+            },
+          },
+        },
+      });
+
+      const rawJson = (response.text ?? '{}').trim();
+      const parsed = JSON.parse(rawJson) as Record<string, unknown>;
+      const cleanLast4 = (val: unknown): string => {
+        const digits = typeof val === 'string' ? val.replace(/\D/g, '') : '';
+        return digits.length >= 4 ? digits.slice(-4) : digits;
+      };
+
+      res.json({
+        extracted: {
+          applicantName:
+            typeof parsed.applicantName === 'string'
+              ? parsed.applicantName.trim().slice(0, 80)
+              : '',
+          age:
+            typeof parsed.age === 'number' &&
+            Number.isFinite(parsed.age) &&
+            parsed.age >= 1 &&
+            parsed.age <= 110
+              ? Math.round(parsed.age)
+              : undefined,
+          dateOfBirth:
+            typeof parsed.dateOfBirth === 'string'
+              ? parsed.dateOfBirth.trim().slice(0, 32)
+              : '',
+          idLast4: cleanLast4(parsed.idLast4),
+          bankName:
+            typeof parsed.bankName === 'string'
+              ? parsed.bankName.trim().slice(0, 80)
+              : '',
+          branchName:
+            typeof parsed.branchName === 'string'
+              ? parsed.branchName.trim().slice(0, 80)
+              : '',
+          ifscCode:
+            typeof parsed.ifscCode === 'string'
+              ? parsed.ifscCode.trim().toUpperCase().slice(0, 15)
+              : '',
+          accountLast4: cleanLast4(parsed.accountLast4),
+          nomineeName:
+            typeof parsed.nomineeName === 'string'
+              ? parsed.nomineeName.trim().slice(0, 80)
+              : '',
+          nomineeRelation:
+            typeof parsed.nomineeRelation === 'string'
+              ? parsed.nomineeRelation.trim().slice(0, 40)
+              : '',
+          addressOrDistrict:
+            typeof parsed.addressOrDistrict === 'string'
+              ? parsed.addressOrDistrict.trim().slice(0, 120)
+              : '',
+          extractedSummary:
+            typeof parsed.extractedSummary === 'string'
+              ? parsed.extractedSummary.trim().slice(0, 180)
+              : '',
+        },
+      });
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Document extraction failed.';
       res.status(500).json({ error: msg });
     }
   });

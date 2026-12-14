@@ -548,7 +548,7 @@ export const STEP_VOICE_GUIDES: Record<
     helper: 'यह मदद डेस्क है। यहाँ नोट और शिकायत पत्र सुन सकते हैं।',
     keypad: 'बटन फोन पर 1 दबाकर हाँ और 2 दबाकर नहीं बोलें।',
     lab: 'बैक-ट्रांसलेशन ड्रिफ्ट लैब: 20 सैंपल सौदों पर अनुवाद त्रुटियां जांचें।',
-    impact: 'रूम इम्पैक्ट और लागत गणना। यह डेमो डेटा और अनुमानों पर आधारित है।',
+    impact: 'लाइव काम और खर्च रिपोर्ट। यहाँ आज बने काम और मासिक खर्च देख सकते हैं।',
     statement: 'यह बिना फ़ोन नंबर और आईडी के रीड-ओनली कमाई स्टेटमेंट है।',
   },
   ta: {
@@ -564,7 +564,7 @@ export const STEP_VOICE_GUIDES: Record<
     helper: 'இது உதவி மையம். புகார் கடிதத்தை இங்கே கேட்கலாம்.',
     keypad: 'கீபேட் போனில் 1 அழுத்தினால் சரி, 2 அழுத்தினால் தவறு.',
     lab: 'பின்-மொழிபெயர்ப்பு பிழை சோதனை. 20 மாதிரி ஒப்பந்தங்களைச் சோதிக்கலாம்.',
-    impact: 'இந்த அறையின் நிகழ்வுகள் மற்றும் செலவு கணக்கீடு.',
+    impact: 'நேரடி வேலை மற்றும் செலவு அறிக்கை. இந்த அறையின் பதிவுகள் மற்றும் மாதச் செலவைப் பார்க்கலாம்.',
     statement: 'தொழிலாளர் சம்மதத்துடன் பகிரப்பட்ட read-only வருமானச் சான்று.',
   },
   te: {
@@ -580,7 +580,7 @@ export const STEP_VOICE_GUIDES: Record<
     helper: 'ఇది సహాయ కేంద్రం. ఇక్కడ కంప్లైంట్ లెటర్ వినవచ్చు.',
     keypad: 'కీప్యాడ్ ఫోన్ లో 1 నొక్కితే అవును, 2 నొక్కితే కాదు.',
     lab: 'బ్యాక్-ట్రాన్స్‌లేషన్ డ్రిఫ్ట్ ల్యాబ్. 20 నమూనా ఒప్పందాలను తనిఖీ చేయండి.',
-    impact: 'ప్రస్తుత రూమ్ ఈవెంట్స్ మరియు ఖర్చుల గణన.',
+    impact: 'లైవ్ పని మరియు ఖర్చు నివేదిక. ఈ సెషన్‌లో జరిగిన పనులు మరియు నెలవారీ ఖర్చు చూడండి.',
     statement: 'ఫోన్ నంబర్లు లేకుండా రీడ్-ఓన్లీ ఆదాయ పత్రం.',
   },
   bn: {
@@ -596,7 +596,7 @@ export const STEP_VOICE_GUIDES: Record<
     helper: 'এটা সাহায্য ডেস্ক। এখানে অভিযোগ চিঠি শুনতে পারবেন।',
     keypad: 'কিপ্যাড ফোনে ১ চাপলে হ্যাঁ, ২ চাপলে না।',
     lab: 'ব্যাক-ট্রান্সলেশন ড্রিফট ল্যাব। ২০টি নমুনা চুক্তি পরীক্ষা করুন।',
-    impact: 'বর্তমান রুমের ইভেন্ট ও খরচ হিসাব।',
+    impact: 'লাইভ কাজ ও খরচ রিপোর্ট। এই সেশনের কাজ ও মাসিক খরচের হিসাব দেখুন।',
     statement: 'ফোন নম্বর ছাড়া রিড-অনলি আয়ের বিবরণী।',
   },
   en: {
@@ -612,7 +612,7 @@ export const STEP_VOICE_GUIDES: Record<
     helper: 'Helper desk. Tap speaker buttons to hear case notes or the complaint letter.',
     keypad: 'Button phone simulator. Press 1 for Yes/Sari, 2 for No/Thappu, 9 to repeat.',
     lab: 'Back-Translation Drift Lab across 20 Tamil, Hindi, and English sample deals.',
-    impact: 'Room impact metrics from the server event log and editable unit cost assumptions.',
+    impact: 'Live Work and Cost Report showing deals created in this session and monthly running cost.',
     statement: 'Read-only earnings statement shared with explicit worker consent.',
   },
 };

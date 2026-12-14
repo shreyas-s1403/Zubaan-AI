@@ -19,9 +19,9 @@ interface EcosystemTabProps {
 
 const CHAIN_LABELS = {
   en: {
-    heading: 'Zubaan in the Financial Ecosystem',
+    heading: '7-Step Worker Money & Benefits Path',
     subtitle:
-      'Live evidence chain for this session. Completed steps are ticked automatically from your current room records.',
+      'See all 7 easy steps from spoken work agreement to verified pay, government welfare certificate, insurance claim packet, and loan proof.',
     regulatedLine:
       'Zubaan is an evidence layer. Banks, insurers, welfare boards and lenders do the regulated work.',
     steps: [
@@ -30,14 +30,14 @@ const CHAIN_LABELS = {
       { id: 'payment', title: '3. Payment', desc: 'Payday or cash/UPI confirmed', action: 'Payday Screen' },
       { id: 'proof', title: '4. Proof of Earnings', desc: 'PDF statement generated', action: 'History & PDF' },
       { id: 'welfare', title: '5. Welfare Registration', desc: 'Work-days draft certificate', action: 'Certificate' },
-      { id: 'cover', title: '6. Cover Readiness', desc: 'PMSBY / PMJJBY info check', action: 'Cover Check' },
+      { id: 'cover', title: '6. Cover Readiness', desc: 'PMSBY / PMJJBY info & claim PDF', action: 'Insurance Map' },
       { id: 'lender', title: '7. Optional Lender', desc: 'Consent-based read-only link', action: 'Share Link' },
     ],
   },
   ta: {
-    heading: 'நிதிச் சூழலில் ஜுபான் (Financial Ecosystem)',
+    heading: 'தொழிலாளர் 7-படி பணம் & நலப் பயணம்',
     subtitle:
-      'இந்த அறையில் இதுவரை முடிக்கப்பட்ட படிகள் கீழே டிக் செய்யப்பட்டுள்ளன.',
+      'பேச்சு ஒப்பந்தம் முதல் கூலிப் பதிவு, அரசு நல வாரிய அட்டை, காப்பீட்டுப் படிவம் மற்றும் கடன் சான்று வரையிலான உங்கள் 7 எளிய படிகள்.',
     regulatedLine:
       'Zubaan is an evidence layer. Banks, insurers, welfare boards and lenders do the regulated work. (ஜுபான் ஒரு ஆதார அடுக்கு மட்டுமே; வங்கிகள், காப்பீட்டு நிறுவனங்கள் மற்றும் நல வாரியங்கள் ஒழுங்குமுறை பணிகளைச் செய்கின்றன.)',
     steps: [
@@ -51,9 +51,9 @@ const CHAIN_LABELS = {
     ],
   },
   hi: {
-    heading: 'वित्तीय पारिस्थितिकी तंत्र में ज़ुबान',
+    heading: 'मज़दूर की 7-कदम कमाई और लाभ यात्रा',
     subtitle:
-      'वर्तमान रूम के इवेंट लॉग के अनुसार पूरे हुए चरणों पर सही का निशान दिखता है।',
+      'बोलकर काम तय करने से लेकर पक्की पगार, सरकारी कार्ड, बीमा क्लेम और लोन सबूत तक के 7 आसान कदम।',
     regulatedLine:
       'Zubaan is an evidence layer. Banks, insurers, welfare boards and lenders do the regulated work. (ज़ुबान केवल प्रमाण परत है; बैंक, बीमाकर्ता, कल्याण बोर्ड और ऋणदाता अपना कार्य करते हैं।)',
     steps: [

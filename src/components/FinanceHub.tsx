@@ -143,23 +143,23 @@ const EXTRA_TAB_LABELS: Record<
   en: {
     payday: 'Payday & Bank',
     certificate: 'Certificate',
-    cover: 'Cover Ready',
+    cover: 'Insurance Cover',
     lender: 'Share Lender',
-    ecosystem: 'Ecosystem',
+    ecosystem: '7-Step Path',
   },
   ta: {
     payday: 'சம்பள நாள்',
     certificate: 'சான்றிதழ்',
     cover: 'காப்பீடு',
     lender: 'கடன் பகிர்வு',
-    ecosystem: 'சூழல் சங்கிலி',
+    ecosystem: '7-படி பயணம்',
   },
   hi: {
     payday: 'पे-डे और बैंक',
     certificate: 'प्रमाणपत्र',
-    cover: 'बीमा जांच',
+    cover: 'बीमा क्लेम',
     lender: 'ऋणदाता लिंक',
-    ecosystem: 'पारिस्थितिकी',
+    ecosystem: '7-कदम यात्रा',
   },
 };
 
@@ -555,6 +555,9 @@ export function FinanceHub({
               agreementId={agreementId}
               workerName={workerName}
               workerLang={workerLang}
+              verifiedDays={summary.confirmedDaysWorked}
+              totalEarned={summary.totalEarned}
+              workPlace={terms.place}
               hasMarkedChecked={coverChecked}
               onMarkCoverChecked={onMarkCoverChecked}
               onOpenIvrSimulation={onOpenIvrSimulation}
