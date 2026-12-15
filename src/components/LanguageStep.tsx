@@ -214,17 +214,17 @@ export function LanguageStep({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-          <div className="rounded-xl border border-amber-300 bg-amber-50/75 p-4 flex items-start gap-3">
+          <div className="rounded-xl border-2 border-amber-400 bg-amber-50/75 p-4 flex items-start gap-3">
             <div className="w-10 h-10 rounded-xl bg-amber-600 text-white flex items-center justify-center shrink-0">
               <HardHat className="w-5 h-5" />
             </div>
             <div className="min-w-0">
               <div className="text-xs font-extrabold text-amber-900">
                 {workerLang === 'ta'
-                  ? 'தொழிலாளர் (Worker · வேலை & கூலி பெறுபவர்)'
+                  ? 'படி 1 · முதலில் தொழிலாளர் (Employee · Start Here)'
                   : workerLang === 'hi'
-                  ? 'मज़दूर (Worker · काम करने वाले)'
-                  : 'Worker (Does the Work & Receives Wages)'}
+                  ? 'कदम 1 · पहले मज़दूर (Employee · Start Here)'
+                  : 'Step 1 · Start with Employee / Worker'}
               </div>
               <div className="text-base font-extrabold text-stone-900 truncate mt-0.5">
                 {workerName || '—'}
@@ -246,10 +246,10 @@ export function LanguageStep({
             <div className="min-w-0">
               <div className="text-xs font-extrabold text-sky-900">
                 {workerLang === 'ta'
-                  ? 'ஒப்பந்ததாரர் / முதலாளி (Employer · கூலி கொடுப்பவர்)'
+                  ? 'படி 2 · அடுத்து ஒப்பந்ததாரர் (Employer · Next)'
                   : workerLang === 'hi'
-                  ? 'ठेकेदार / मालिक (Employer · भुगतान करने वाले)'
-                  : 'Employer / Contractor (Assigns Work & Pays Wages)'}
+                  ? 'कदम 2 · फिर ठेकेदार / मालिक (Employer · Next)'
+                  : 'Step 2 · Then Employer / Contractor'}
               </div>
               <div className="text-base font-extrabold text-stone-900 truncate mt-0.5">
                 {employerName || '—'}
@@ -269,10 +269,10 @@ export function LanguageStep({
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-stone-100">
           <span className="text-xs font-bold text-stone-600">
             {workerLang === 'ta'
-              ? 'இந்த போனை பயன்படுத்துபவர்:'
+              ? 'வரிசை: 1. முதலில் தொழிலாளர் -> 2. பிறகு ஒப்பந்ததாரர்'
               : workerLang === 'hi'
-              ? 'अभी फ़ोन किसके पास है:'
-              : 'Currently holding this phone:'}
+              ? 'क्रम: 1. पहले मज़दूर -> 2. फिर ठेकेदार'
+              : 'Sequence: 1. Start with Employee -> 2. Then Employer:'}
           </span>
           <div className="flex flex-wrap gap-2">
             {(['worker', 'employer', 'both'] as const).map((role) => (

@@ -249,19 +249,34 @@ export function VerifyStep({
               setInput: setEmployerInput,
             },
           ] as const
-        ).map((party) => (
+        ).map((party) => {
+          const isCurrentTurn =
+            (party.role === 'worker' && !verification.workerCodeMatched) ||
+            (party.role === 'employer' &&
+              verification.workerCodeMatched &&
+              !verification.employerCodeMatched);
+          return (
           <section
             key={party.role}
             className={`rounded-3xl border-2 p-5 space-y-4 ${
               party.matched
                 ? 'border-emerald-600 bg-emerald-50/70'
+                : isCurrentTurn
+                ? 'border-amber-600 bg-amber-50/30'
                 : 'border-stone-200 bg-white'
             }`}
           >
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-lg font-extrabold text-stone-900">
-                {party.name}
-              </h3>
+              <div>
+                <div className="text-[11px] font-bold text-stone-500">
+                  {party.role === 'worker'
+                    ? 'Step 1 · Employee First'
+                    : 'Step 2 · Then Employer'}
+                </div>
+                <h3 className="text-lg font-extrabold text-stone-900">
+                  {party.name}
+                </h3>
+              </div>
               <div className="flex items-center gap-2">
                 {party.matched && (
                   <span className="text-xs font-extrabold text-emerald-800 flex items-center gap-1.5">
@@ -330,7 +345,8 @@ export function VerifyStep({
               </button>
             )}
           </section>
-        ))}
+          );
+        })}
       </div>
 
       <button

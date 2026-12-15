@@ -76,11 +76,16 @@ export function DealStep({
   const [typedValue, setTypedValue] = useState('');
   const recRef = useRef<RecognitionHandle | null>(null);
 
+  const hasWorkerLine = transcript.some((t) => t.speaker === 'worker');
+  const hasEmployerLine = transcript.some((t) => t.speaker === 'employer');
+
   useEffect(() => {
-    if (activeRole === 'worker' || activeRole === 'employer') {
-      setTypedSpeaker(activeRole);
+    if (!hasWorkerLine) {
+      setTypedSpeaker('worker');
+    } else if (!hasEmployerLine) {
+      setTypedSpeaker('employer');
     }
-  }, [activeRole]);
+  }, [hasWorkerLine, hasEmployerLine]);
 
   const micAvailable = isSpeechRecognitionSupported();
 
@@ -108,6 +113,12 @@ export function DealStep({
         minute: '2-digit',
       }),
     });
+    if (speaker === 'worker' && !hasEmployerLine) {
+      setTypedSpeaker('employer');
+      if (activeRole === 'worker') {
+        onChangeActiveRole?.('employer');
+      }
+    }
     if (idPrefix === 'typed') {
       setTypedValue('');
     }
@@ -351,6 +362,45 @@ export function DealStep({
         </div>
       )}
 
+      {/* Guided Sequence: Employee First, Then Employer */}
+      <div className="rounded-2xl border border-stone-200 bg-white p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={`px-2.5 py-1 rounded-lg font-extrabold border ${
+              !hasWorkerLine
+                ? 'bg-amber-600 text-white border-amber-600'
+                : 'bg-emerald-50 text-emerald-900 border-emerald-300'
+            }`}
+          >
+            1. Employee ({workerName}){hasWorkerLine ? ' ✓' : ' — Start here'}
+          </span>
+          <ArrowRight className="w-3.5 h-3.5 text-stone-400" />
+          <span
+            className={`px-2.5 py-1 rounded-lg font-extrabold border ${
+              hasWorkerLine && !hasEmployerLine
+                ? 'bg-stone-900 text-white border-stone-900'
+                : hasEmployerLine
+                ? 'bg-emerald-50 text-emerald-900 border-emerald-300'
+                : 'bg-stone-100 text-stone-600 border-stone-200'
+            }`}
+          >
+            2. Employer ({employerName})
+            {hasEmployerLine
+              ? ' ✓'
+              : hasWorkerLine
+              ? ' — Your turn now'
+              : ' — Next'}
+          </span>
+        </div>
+        <span className="text-stone-600 font-semibold">
+          {!hasWorkerLine
+            ? 'Start with the Employee speaking or typing first.'
+            : !hasEmployerLine
+            ? `Employee recorded — now continue with Employer (${employerName}).`
+            : 'Both parties recorded.'}
+        </span>
+      </div>
+
       {/* Large Mic Controls for Each Person */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <button
@@ -359,6 +409,8 @@ export function DealStep({
           className={`min-h-[128px] rounded-3xl border-2 p-5 flex flex-col items-center justify-center gap-3 transition-all ${
             activeMic === 'worker'
               ? 'border-red-600 bg-red-600 text-white'
+              : !hasWorkerLine
+              ? 'border-amber-600 bg-amber-50 hover:bg-amber-100 text-stone-900 ring-2 ring-amber-400/50'
               : 'border-amber-600 bg-amber-50 hover:bg-amber-100 text-stone-900'
           }`}
         >
@@ -378,10 +430,10 @@ export function DealStep({
           <div className="text-center">
             <div className="text-[11px] font-bold opacity-85">
               {workerLang === 'ta'
-                ? 'தொழிலாளர் · கூலி பெறுபவர்'
+                ? 'படி 1 · முதலில் தொழிலாளர் · கூலி பெறுபவர்'
                 : workerLang === 'hi'
-                ? 'मज़दूर · मजदूरी पाने वाला'
-                : 'Worker · Receiving Wages'}
+                ? 'कदम 1 · पहले मज़दूर · मजदूरी पाने वाला'
+                : 'Step 1 · Start with Employee / Worker'}
             </div>
             <div className="text-lg font-extrabold flex items-center justify-center gap-2 mt-0.5">
               <HardHat className="w-5 h-5" aria-hidden="true" />
@@ -401,6 +453,8 @@ export function DealStep({
           className={`min-h-[128px] rounded-3xl border-2 p-5 flex flex-col items-center justify-center gap-3 transition-all ${
             activeMic === 'employer'
               ? 'border-red-600 bg-red-600 text-white'
+              : hasWorkerLine && !hasEmployerLine
+              ? 'border-stone-900 bg-stone-50 hover:bg-stone-100 text-stone-900 ring-2 ring-stone-900/20'
               : 'border-stone-800 bg-white hover:bg-stone-100 text-stone-900'
           }`}
         >
@@ -420,10 +474,10 @@ export function DealStep({
           <div className="text-center">
             <div className="text-[11px] font-bold opacity-85">
               {workerLang === 'ta'
-                ? 'ஒப்பந்ததாரர் · கூலி கொடுப்பவர்'
+                ? 'படி 2 · அடுத்து ஒப்பந்ததாரர் · கூலி கொடுப்பவர்'
                 : workerLang === 'hi'
-                ? 'ठेकेदार · मजदूरी देने वाला'
-                : 'Employer · Paying Wages'}
+                ? 'कदम 2 · फिर ठेकेदार · मजदूरी देने वाला'
+                : 'Step 2 · Then Employer / Contractor'}
             </div>
             <div className="text-lg font-extrabold flex items-center justify-center gap-2 mt-0.5">
               <UserCheck className="w-5 h-5" aria-hidden="true" />

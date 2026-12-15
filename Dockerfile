@@ -22,6 +22,9 @@ RUN if [ -f package-lock.json ]; then npm ci --omit=dev --no-audit --no-fund; el
 
 COPY --from=builder /app/dist ./dist
 COPY server.ts ./server.ts
+COPY server ./server
+COPY src/utils/guardrails.ts ./src/utils/guardrails.ts
+COPY src/types.ts ./src/types.ts
 
 EXPOSE 3000
 

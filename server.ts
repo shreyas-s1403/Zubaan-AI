@@ -13,7 +13,7 @@ import {
   type FunctionDeclaration,
   type LiveServerMessage,
 } from '@google/genai';
-import { FastVectorStore, VectorDocCategory } from './server/vectorStore.ts';
+import { FastVectorStore, type VectorDocCategory } from './server/vectorStore.ts';
 import { checkTextSafetyGuardrail } from './src/utils/guardrails.ts';
 
 dns.setDefaultResultOrder('ipv4first');

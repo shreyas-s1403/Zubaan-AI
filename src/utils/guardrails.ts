@@ -1,4 +1,4 @@
-import { AgreementTerms } from '../types';
+import type { AgreementTerms } from '../types';
 
 export interface PiiGuardrailResult {
   cleanText: string;

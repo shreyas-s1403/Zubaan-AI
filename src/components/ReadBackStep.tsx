@@ -242,7 +242,7 @@ export function ReadBackStep({
       {/* Dual Party Turn Switcher & Audio Player */}
       {!isVoid && (
         <section className="rounded-3xl border border-stone-200 bg-white p-5 space-y-5">
-          {/* Two separate confirmation turns */}
+          {/* Two separate confirmation turns: Employee first, then Employer */}
           <div className="grid grid-cols-2 gap-3">
             {(['worker', 'employer'] as PartyRole[]).map((role) => {
               const name = role === 'worker' ? workerName : employerName;
@@ -267,6 +267,9 @@ export function ReadBackStep({
                   }`}
                 >
                   <div className="min-w-0">
+                    <div className="text-[11px] font-bold text-stone-500">
+                      {role === 'worker' ? '1st · Employee' : '2nd · Employer'}
+                    </div>
                     <div className="text-sm font-extrabold text-stone-900 truncate">
                       {name}
                     </div>
