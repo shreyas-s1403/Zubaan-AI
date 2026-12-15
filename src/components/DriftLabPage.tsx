@@ -6,6 +6,7 @@ import {
   checkDealDrift,
   evaluateDriftLabDataset,
 } from '../utils/backTranslation';
+import { checkTextSafetyGuardrail } from '../utils/guardrails';
 import { SpeakButton } from './SpeakButton';
 
 interface DriftLabPageProps {
@@ -84,6 +85,11 @@ export function DriftLabPage({ workerLang, onDriftCaught }: DriftLabPageProps) {
 
   const customFindings = useMemo(
     () => checkDealDrift(customSource, customTranslation),
+    [customSource, customTranslation]
+  );
+
+  const customSafety = useMemo(
+    () => checkTextSafetyGuardrail(`${customSource} ${customTranslation}`),
     [customSource, customTranslation]
   );
 
@@ -244,6 +250,16 @@ export function DriftLabPage({ workerLang, onDriftCaught }: DriftLabPageProps) {
             />
           </div>
         </div>
+
+        {!customSafety.safe && (
+          <div
+            role="alert"
+            className="rounded-2xl border-2 border-red-500 bg-red-50 p-3.5 text-xs font-bold text-red-950"
+          >
+            {customSafety.reason ||
+              'Flagged by safety guardrail: offensive, violent, or self-harm language is not allowed.'}
+          </div>
+        )}
 
         {customFindings.length > 0 ? (
           <div className="rounded-2xl border border-red-300 bg-red-50 p-3.5 space-y-1.5">

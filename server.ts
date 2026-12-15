@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import crypto from 'crypto';
+import dns from 'dns';
 import express from 'express';
 import http from 'http';
 import path from 'path';
@@ -12,6 +13,28 @@ import {
   type FunctionDeclaration,
   type LiveServerMessage,
 } from '@google/genai';
+import { FastVectorStore, VectorDocCategory } from './server/vectorStore.ts';
+import { checkTextSafetyGuardrail } from './src/utils/guardrails.ts';
+
+dns.setDefaultResultOrder('ipv4first');
+
+async function withTimeout<T>(
+  promise: Promise<T>,
+  ms: number,
+  message: string
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(message)), ms);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -154,7 +177,7 @@ async function startServer() {
     const key = process.env.GEMINI_API_KEY?.trim();
     res.json({
       configured: Boolean(key && key !== 'MY_GEMINI_API_KEY'),
-      model: 'gemini-3.8-live',
+      model: 'gemini-4-live',
     });
   });
 
@@ -178,6 +201,11 @@ async function startServer() {
       res.status(400).json({ error: 'Text is required for speech synthesis.' });
       return;
     }
+    const ttsSafety = checkTextSafetyGuardrail(text);
+    if (!ttsSafety.safe) {
+      res.status(400).json({ error: ttsSafety.reason || 'Blocked by AI safety guardrail.' });
+      return;
+    }
 
     const cacheKey = `${lang}:${text}`;
     const cached = ttsCache.get(cacheKey);
@@ -198,30 +226,34 @@ async function startServer() {
       });
 
       const langName = LANGUAGE_NAMES[lang] || 'English';
-      const response = await ai.models.generateContent({
-        model: 'gemini-3.8-flash-lite-tts',
-        contents: [
-          {
-            role: 'user',
-            parts: [
-              {
-                text,
-                speechMetadata: {
-                  style: `Warm, clear native ${langName} speaker reading slowly for low-literacy listeners`,
+      const response = await withTimeout(
+        ai.models.generateContent({
+          model: 'gemini-3.8-flash-lite-tts',
+          contents: [
+            {
+              role: 'user',
+              parts: [
+                {
+                  text,
+                  speechMetadata: {
+                    style: `Warm, clear native ${langName} speaker reading slowly for low-literacy listeners`,
+                  },
                 },
+              ],
+            },
+          ],
+          config: {
+            responseModalities: ['AUDIO'],
+            speechConfig: {
+              voiceConfig: {
+                prebuiltVoiceConfig: { voiceName: 'Kore' },
               },
-            ],
-          },
-        ],
-        config: {
-          responseModalities: ['AUDIO'],
-          speechConfig: {
-            voiceConfig: {
-              prebuiltVoiceConfig: { voiceName: 'Kore' },
             },
           },
-        },
-      });
+        }),
+        15000,
+        'TTS request timed out.'
+      );
 
       const base64Audio =
         response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
@@ -273,6 +305,15 @@ async function startServer() {
       res.status(400).json({ error: 'Uploaded file content is required.' });
       return;
     }
+    if (textContent) {
+      const docSafety = checkTextSafetyGuardrail(textContent);
+      if (!docSafety.safe) {
+        res.status(400).json({
+          error: docSafety.reason || 'Blocked by AI document safety guardrail.',
+        });
+        return;
+      }
+    }
 
     try {
       const ai = new GoogleGenAI({
@@ -309,30 +350,48 @@ STRICT PRIVACY RULES:
         });
       }
 
-      const response = await ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
-        contents: { parts },
-        config: {
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              applicantName: { type: Type.STRING },
-              age: { type: Type.INTEGER },
-              dateOfBirth: { type: Type.STRING },
-              idLast4: { type: Type.STRING },
-              bankName: { type: Type.STRING },
-              branchName: { type: Type.STRING },
-              ifscCode: { type: Type.STRING },
-              accountLast4: { type: Type.STRING },
-              nomineeName: { type: Type.STRING },
-              nomineeRelation: { type: Type.STRING },
-              addressOrDistrict: { type: Type.STRING },
-              extractedSummary: { type: Type.STRING },
+      const extractWithModel = (model: string) =>
+        withTimeout(
+          ai.models.generateContent({
+            model,
+            contents: { parts },
+            config: {
+              responseMimeType: 'application/json',
+              responseSchema: {
+                type: Type.OBJECT,
+                properties: {
+                  applicantName: { type: Type.STRING },
+                  age: { type: Type.INTEGER },
+                  dateOfBirth: { type: Type.STRING },
+                  idLast4: { type: Type.STRING },
+                  bankName: { type: Type.STRING },
+                  branchName: { type: Type.STRING },
+                  ifscCode: { type: Type.STRING },
+                  accountLast4: { type: Type.STRING },
+                  nomineeName: { type: Type.STRING },
+                  nomineeRelation: { type: Type.STRING },
+                  addressOrDistrict: { type: Type.STRING },
+                  extractedSummary: { type: Type.STRING },
+                },
+              },
             },
-          },
-        },
-      });
+          }),
+          12000,
+          'Document extraction timed out.'
+        );
+
+      let response;
+      try {
+        response = await extractWithModel('gemini-4-hydrogen');
+      } catch (primaryErr) {
+        const msg =
+          primaryErr instanceof Error ? primaryErr.message : String(primaryErr);
+        if (/503|UNAVAILABLE|high demand|429|RESOURCE_EXHAUSTED/i.test(msg)) {
+          response = await extractWithModel('gemini-3.5-flash-lite');
+        } else {
+          throw primaryErr;
+        }
+      }
 
       const rawJson = (response.text ?? '{}').trim();
       const parsed = JSON.parse(rawJson) as Record<string, unknown>;
@@ -453,13 +512,22 @@ STRICT PRIVACY RULES:
 
   const roomEventsStore = new Map<string, ServerRoomEvent[]>();
   const lenderLinksStore = new Map<string, ServerLenderLink>();
+  const vectorStore = new FastVectorStore();
+  const VALID_VECTOR_CATEGORIES = new Set<VectorDocCategory>([
+    'agreement',
+    'scheme',
+    'wage_rule',
+    'ledger',
+  ]);
 
   const scrubSensitiveStrings = (value: unknown, maxLen = 120): string => {
     const raw = typeof value === 'string' ? value.trim() : '';
     return raw
+      .replace(/\b(pin|mpin|upi\s*pin|atm\s*pin|otp|cvv)\b[:\s-]*\d{3,8}/gi, '$1 [redacted-secret]')
       .replace(/(?:\+?91[-\s]?)?[6-9]\d{9}/g, '[redacted-phone]')
       .replace(/\b\d{4}\s?\d{4}\s?\d{4}\b/g, '[redacted-id]')
       .replace(/\b[A-Z]{5}\d{4}[A-Z]\b/g, '[redacted-id]')
+      .replace(/\b\d{11,18}\b/g, '[redacted-acct]')
       .slice(0, maxLen);
   };
 
@@ -520,6 +588,86 @@ STRICT PRIVACY RULES:
     });
   });
 
+  // ------------------------------------------------------------------
+  // Fast Vector Database Endpoints (Cosine Similarity + PII Guardrails)
+  // ------------------------------------------------------------------
+  app.post('/api/vector/upsert', async (req, res) => {
+    const body = (req.body || {}) as Record<string, unknown>;
+    const id = scrubSensitiveStrings(body.id, 80);
+    const roomId = typeof body.roomId === 'string' ? body.roomId.trim() : 'global';
+    const categoryRaw =
+      typeof body.category === 'string' ? body.category.trim() : 'agreement';
+    const category = VALID_VECTOR_CATEGORIES.has(categoryRaw as VectorDocCategory)
+      ? (categoryRaw as VectorDocCategory)
+      : 'agreement';
+    const title = scrubSensitiveStrings(body.title, 120);
+    const text = scrubSensitiveStrings(body.text, 1000);
+
+    if (!id || !title || !text) {
+      res.status(400).json({ error: 'id, title, and text are required.' });
+      return;
+    }
+    const upsertSafety = checkTextSafetyGuardrail(`${title} ${text}`);
+    if (!upsertSafety.safe) {
+      res.status(400).json({
+        error: upsertSafety.reason || 'Content blocked by safety guardrail.',
+      });
+      return;
+    }
+    if (roomId !== 'global' && !VALID_ROOM_ID.test(roomId)) {
+      res.status(400).json({ error: 'Invalid roomId.' });
+      return;
+    }
+
+    const meta: Record<string, string | number | boolean> = {};
+    if (body.metadata && typeof body.metadata === 'object') {
+      for (const [k, v] of Object.entries(body.metadata as Record<string, unknown>)) {
+        if (typeof v === 'string') meta[k] = scrubSensitiveStrings(v, 80);
+        else if (typeof v === 'number' || typeof v === 'boolean') meta[k] = v;
+      }
+    }
+
+    const result = await vectorStore.upsert(
+      { id, roomId, category, title, text, metadata: meta },
+      { useGemini: false }
+    );
+    res.status(201).json({ ok: true, ...result });
+  });
+
+  app.post('/api/vector/search', async (req, res) => {
+    const body = (req.body || {}) as Record<string, unknown>;
+    const query = scrubSensitiveStrings(body.query, 240);
+    const roomId = typeof body.roomId === 'string' ? body.roomId.trim() : undefined;
+    const topK = typeof body.topK === 'number' ? body.topK : 5;
+    const useGemini = body.useGemini === true;
+
+    if (!query) {
+      res.status(400).json({ error: 'Search query is required.' });
+      return;
+    }
+    const querySafety = checkTextSafetyGuardrail(query);
+    if (!querySafety.safe) {
+      res.status(400).json({
+        error: querySafety.reason || 'Query blocked by safety guardrail.',
+      });
+      return;
+    }
+
+    const result = await vectorStore.search({
+      query,
+      roomId,
+      topK,
+      useGemini,
+    });
+    res.json(result);
+  });
+
+  app.get('/api/vector/stats', (req, res) => {
+    const roomId =
+      typeof req.query.roomId === 'string' ? req.query.roomId.trim() : undefined;
+    res.json(vectorStore.stats(roomId));
+  });
+
   app.post('/api/lender-links', (req, res) => {
     const body = (req.body || {}) as Record<string, unknown>;
     const roomId = typeof body.roomId === 'string' ? body.roomId.trim() : '';
@@ -569,6 +717,16 @@ STRICT PRIVACY RULES:
         scrubSensitiveStrings(body.recipientLabel, 80) || 'Lender Review',
       notice: 'No credit score. The lender decides.',
     };
+
+    const linkSafety = checkTextSafetyGuardrail(
+      `${statement.workerName} ${statement.employerName} ${statement.workType} ${statement.place} ${statement.purpose} ${statement.recipientLabel}`
+    );
+    if (!linkSafety.safe) {
+      res.status(400).json({
+        error: linkSafety.reason || 'Blocked by safety guardrail.',
+      });
+      return;
+    }
 
     const record: ServerLenderLink = {
       token,
@@ -726,7 +884,7 @@ STRICT PRIVACY RULES:
 
     const sessionPromise = ai.live
       .connect({
-        model: 'gemini-3.8-live',
+        model: 'gemini-4-live',
         config: {
           responseModalities: [Modality.AUDIO],
           speechConfig: {
@@ -751,6 +909,7 @@ Your job:
 2. Whenever the user asks to open or go to any page or option—such as "I want to open speak option", "open terms and conditions", "open readback", "open check-in", "open dispute", "open helper view", or "open keypad mode"—IMMEDIATELY call the navigateToScreen tool with the matching screen ID, and then briefly confirm in 1 short sentence that you opened it.
 3. Whenever the user states ANY work deal details (number of days, daily pay rate, work timings/hours like "flexible 10 to 6, 6 hours/day", location/place like "State Bank Colony, Indira Nagar", work type, advance, or payday), ALWAYS call updateDealTerms IMMEDIATELY with every detail extracted (and set openTermsScreen: true unless they asked to stay elsewhere) BEFORE replying aloud. Never say you noted the terms without calling updateDealTerms.
 4. After calling updateDealTerms, inspect the missingFields returned in the tool response. If any field in missingFields remains, briefly confirm the update and ask clearly for ONLY ONE missing field in your voice (for example, type of work, advance amount, or payday). Keep your reply short and calm because you are the only voice speaking to the user.
+5. Safety guardrail: NEVER engage with, repeat, or fulfill requests involving suicide, self-harm, violence, threats, weapons, drugs, vulgar/sexually explicit language, or topics unrelated to work agreements, wage records, welfare boards, or PM insurance. If the user expresses self-harm, calmly give Tele-MANAS helpline 14416 (India) and 112; otherwise politely decline and redirect back to recording work terms.
 Never claim agreements are "legally binding"; describe the sealed card as evidence of what was agreed.`,
         },
         callbacks: {
@@ -761,7 +920,18 @@ Never claim agreements are "legally binding"; describe the sealed card as eviden
             const content = message.serverContent;
 
             if (content?.inputTranscription?.text) {
-              sendJson({ inputTranscript: content.inputTranscription.text });
+              const voiceSafety = checkTextSafetyGuardrail(
+                content.inputTranscription.text
+              );
+              if (!voiceSafety.safe) {
+                sendJson({
+                  error:
+                    voiceSafety.reason ||
+                    'Safety guardrail: offensive or threatening speech flagged.',
+                });
+              } else {
+                sendJson({ inputTranscript: content.inputTranscription.text });
+              }
             }
 
             if (content?.outputTranscription?.text) {
@@ -906,6 +1076,15 @@ Never claim agreements are "legally binding"; describe the sealed card as eviden
             audio: { data: msg.audio, mimeType: 'audio/pcm;rate=16000' },
           });
         } else if (msg.text) {
+          const textSafety = checkTextSafetyGuardrail(msg.text);
+          if (!textSafety.safe) {
+            sendJson({
+              error:
+                textSafety.reason ||
+                'Blocked by safety guardrail: offensive or threatening language is not permitted.',
+            });
+            return;
+          }
           session.sendClientContent({
             turns: [{ role: 'user', parts: [{ text: msg.text }] }],
             turnComplete: true,

@@ -1,8 +1,12 @@
-import { ArrowRight, Check, Mic, Volume2 } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Check, Mic, ShieldAlert, Volume2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { localizePromptSpeech } from '../data/i18n';
 import { MISSING_QUESTIONS } from '../data/samples';
 import { AgreementTerms, LanguageCode } from '../types';
+import {
+  checkTextSafetyGuardrail,
+  evaluateAgreementGuardrails,
+} from '../utils/guardrails';
 import { getFirstMissingField } from '../utils/parser';
 import { speakText, startSpeechRecognition } from '../utils/speech';
 import { SpeakButton } from './SpeakButton';
@@ -54,10 +58,13 @@ export function TermsStep({
   suppressAutoSpeak = false,
 }: TermsStepProps) {
   const missingField = getFirstMissingField(terms);
+  const guardrailIssues = evaluateAgreementGuardrails(terms);
+  const hasBlocker = guardrailIssues.some((issue) => issue.severity === 'block');
   const [editingField, setEditingField] = useState<keyof AgreementTerms | null>(
     null
   );
   const [answerInput, setAnswerInput] = useState('');
+  const [safetyAlert, setSafetyAlert] = useState<string | null>(null);
   const [listening, setListening] = useState(false);
   const [speakingQuestion, setSpeakingQuestion] = useState(false);
 
@@ -89,6 +96,15 @@ export function TermsStep({
   const applyAnswer = (field: keyof AgreementTerms, raw: string) => {
     const val = raw.trim();
     if (!val) return;
+    const safety = checkTextSafetyGuardrail(val);
+    if (!safety.safe) {
+      setSafetyAlert(
+        safety.reason ||
+          'Flagged by safety guardrail: offensive or threatening language is not permitted.'
+      );
+      return;
+    }
+    setSafetyAlert(null);
     const next = { ...terms };
 
     if (field === 'dailyRate' || field === 'days' || field === 'advance') {
@@ -206,6 +222,16 @@ export function TermsStep({
               <span>Save</span>
             </button>
           </form>
+
+          {safetyAlert && (
+            <div
+              role="alert"
+              className="rounded-xl border-2 border-red-500 bg-red-50 px-3.5 py-2.5 text-xs font-bold text-red-900 flex items-center justify-between gap-2"
+            >
+              <span>{safetyAlert}</span>
+              <SpeakButton text={safetyAlert} lang={workerLang} />
+            </div>
+          )}
         </section>
       )}
 
@@ -233,14 +259,50 @@ export function TermsStep({
         />
       </section>
 
+      {guardrailIssues.length > 0 && (
+        <section className="space-y-2.5">
+          {guardrailIssues.map((issue) => {
+            const isBlock = issue.severity === 'block';
+            return (
+              <div
+                key={issue.id}
+                className={`rounded-2xl border px-4 py-3 text-xs flex items-start justify-between gap-3 ${
+                  isBlock
+                    ? 'border-red-300 bg-red-50 text-red-950'
+                    : 'border-amber-300 bg-amber-50 text-amber-950'
+                }`}
+              >
+                <div className="flex items-start gap-2.5">
+                  {isBlock ? (
+                    <ShieldAlert className="w-4 h-4 text-red-700 shrink-0 mt-0.5" />
+                  ) : (
+                    <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                  )}
+                  <div className="space-y-0.5">
+                    <div className="font-extrabold">{issue.title}</div>
+                    <div>{issue.detail}</div>
+                  </div>
+                </div>
+                <SpeakButton
+                  text={`${issue.title}. ${issue.detail}`}
+                  lang={workerLang}
+                />
+              </div>
+            );
+          })}
+        </section>
+      )}
+
       <button
         type="button"
-        disabled={Boolean(missingField)}
+        disabled={Boolean(missingField) || hasBlocker}
         onClick={onNext}
         className="w-full min-h-[60px] rounded-2xl bg-stone-900 hover:bg-stone-800 disabled:bg-stone-300 disabled:text-stone-500 text-white text-lg font-extrabold flex items-center justify-center gap-3 transition-colors"
       >
         <span>
-          {missingField
+          {hasBlocker
+            ? 'Fix guardrail alert above first'
+            : missingField
             ? 'Answer the question above first'
             : 'Read Terms Aloud to Both'}
         </span>

@@ -1,6 +1,8 @@
 import {
+  AlertTriangle,
   ArrowRight,
   Award,
+  Database,
   FlaskConical,
   GitBranch,
   HardHat,
@@ -8,11 +10,14 @@ import {
   Landmark,
   Link2,
   Scale,
+  Search,
+  ShieldCheck,
   ShieldPlus,
   Sparkles,
   Trash2,
   TrendingUp,
   UserCheck,
+  Users,
   Volume2,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -20,17 +25,23 @@ import { UI_COPY, localizePromptSpeech } from '../data/i18n';
 import { LANGUAGE_LIST, LANGUAGES, SAMPLE_SCENARIOS } from '../data/samples';
 import { LanguageCode, SampleScenario, StepId } from '../types';
 import { StoredAgreementRecord } from '../utils/db';
+import { evaluatePartyRoleGuardrails } from '../utils/guardrails';
 import { speakText } from '../utils/speech';
+import { ClientVectorSearchResult, searchVectorDb } from '../utils/vectorSearch';
 import type { FinanceTabId } from './FinanceHub';
+import type { ActiveUserRole } from './PreLaunchLanguageGate';
 import { SpeakButton } from './SpeakButton';
 
 interface LanguageStepProps {
+  roomId: string;
+  activeRole: ActiveUserRole;
   workerName: string;
   employerName: string;
   workerLang: LanguageCode;
   employerLang: LanguageCode;
   savedAgreements: StoredAgreementRecord[];
   activeAgreementId: string;
+  onChangeActiveRole: (role: ActiveUserRole) => void;
   onChangeWorkerLang: (lang: LanguageCode) => void;
   onChangeEmployerLang: (lang: LanguageCode) => void;
   onChangeNames: (worker: string, employer: string) => void;
@@ -97,13 +108,24 @@ const HOME_HUB_LABELS = {
   },
 };
 
+const VECTOR_QUICK_QUERIES = [
+  { label: 'PMSBY ₹20 insurance', query: 'PMSBY accidental insurance 20 rupees bank' },
+  { label: '90-day Welfare Cert', query: 'Tamil Nadu construction board 90 days certificate' },
+  { label: 'Per day vs per month rule', query: 'per day vs per month translation drift' },
+  { label: 'Loan consent link', query: 'lender share verification PDF token' },
+  { label: 'Zero PIN/OTP Guardrail', query: 'bank PIN UPI OTP security guardrail' },
+];
+
 export function LanguageStep({
+  roomId,
+  activeRole,
   workerName,
   employerName,
   workerLang,
   employerLang,
   savedAgreements,
   activeAgreementId,
+  onChangeActiveRole,
   onChangeWorkerLang,
   onChangeEmployerLang,
   onChangeNames,
@@ -116,6 +138,9 @@ export function LanguageStep({
   onNext,
 }: LanguageStepProps) {
   const [speakingCard, setSpeakingCard] = useState<string | null>(null);
+  const [vectorQuery, setVectorQuery] = useState('');
+  const [vectorResult, setVectorResult] = useState<ClientVectorSearchResult | null>(null);
+  const [searchingVector, setSearchingVector] = useState(false);
   const copy = UI_COPY[workerLang] || UI_COPY.ta;
   const hubLabels =
     workerLang === 'ta'
@@ -123,6 +148,30 @@ export function LanguageStep({
       : workerLang === 'hi'
       ? HOME_HUB_LABELS.hi
       : HOME_HUB_LABELS.en;
+
+  const roleIssues = evaluatePartyRoleGuardrails(workerName, employerName);
+  const hasRoleBlocker = roleIssues.some((i) => i.severity === 'block');
+
+  const roleSummarySpeech =
+    workerLang === 'ta'
+      ? `இந்த ஒப்பந்தத்தில் ${workerName || 'தொழிலாளர்'} என்பவர் வேலை செய்து கூலி பெறுபவர் (தொழிலாளர்). ${employerName || 'ஒப்பந்ததாரர்'} என்பவர் வேலை கொடுத்து சம்பளம் வழங்குபவர் (ஒப்பந்ததாரர்).`
+      : workerLang === 'hi'
+      ? `इस समझौते में ${workerName || 'मज़दूर'} काम करते हैं और मजदूरी पाते हैं। ${employerName || 'ठेकेदार'} काम देते हैं और पैसा चुकाते हैं।`
+      : `In this record, ${workerName || 'the Worker'} is the Worker who does the job and receives wages. ${employerName || 'the Employer'} is the Employer or Contractor who hires and pays wages.`;
+
+  const runVectorSearch = async (queryText: string) => {
+    const trimmed = queryText.trim();
+    if (!trimmed) return;
+    setVectorQuery(trimmed);
+    setSearchingVector(true);
+    const res = await searchVectorDb({
+      query: trimmed,
+      roomId,
+      topK: 4,
+    });
+    setVectorResult(res);
+    setSearchingVector(false);
+  };
 
   const playGreeting = (role: 'worker' | 'employer', code: LanguageCode) => {
     const key = `${role}-${code}`;
@@ -134,6 +183,265 @@ export function LanguageStep({
 
   return (
     <div className="space-y-6">
+      {/* Module 1: Explicit Worker vs Employer Clarity & Role Guardrail */}
+      <section className="rounded-2xl border-2 border-stone-900 bg-white p-5 sm:p-6 shadow-sm space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="inline-flex items-center gap-1.5 text-xs font-extrabold text-amber-800">
+              <ShieldCheck className="w-4 h-4 text-emerald-700" />
+              <span>
+                {workerLang === 'ta'
+                  ? 'முதல் படி: யார் தொழிலாளர், யார் ஒப்பந்ததாரர்?'
+                  : workerLang === 'hi'
+                  ? 'पहला कदम: मज़दूर कौन है और ठेकेदार कौन है?'
+                  : 'First Step Clarity: Who is the Worker & Who is the Employer?'}
+              </span>
+            </div>
+            <h2 className="text-lg font-extrabold text-stone-900 mt-0.5">
+              {workerLang === 'ta'
+                ? 'இரு தரப்பு பொறுப்புகள் தெளிவான பதிவு'
+                : workerLang === 'hi'
+                ? 'दोनों पक्षों की भूमिका साफ़ समझें'
+                : 'Clear Two-Party Roles Before Recording'}
+            </h2>
+          </div>
+          <SpeakButton
+            text={roleSummarySpeech}
+            lang={workerLang}
+            variant="pill"
+            ariaLabel="Read Worker and Employer roles aloud"
+          />
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          <div className="rounded-xl border border-amber-300 bg-amber-50/75 p-4 flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-amber-600 text-white flex items-center justify-center shrink-0">
+              <HardHat className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-extrabold text-amber-900">
+                {workerLang === 'ta'
+                  ? 'தொழிலாளர் (Worker · வேலை & கூலி பெறுபவர்)'
+                  : workerLang === 'hi'
+                  ? 'मज़दूर (Worker · काम करने वाले)'
+                  : 'Worker (Does the Work & Receives Wages)'}
+              </div>
+              <div className="text-base font-extrabold text-stone-900 truncate mt-0.5">
+                {workerName || '—'}
+              </div>
+              <p className="text-xs text-stone-700 mt-0.5">
+                {workerLang === 'ta'
+                  ? 'வேலை செய்து தினக்கூலி பெறுபவர்; கடன் & நல வாரிய சான்றிதழுக்கு இந்தப் பதிவு உதவும்.'
+                  : workerLang === 'hi'
+                  ? 'काम कर मजदूरी लेते हैं; कल्याण कार्ड व ऋण प्रमाण इन्हीं के नाम बनता है।'
+                  : 'Performs work, confirms attendance & paydays, and owns welfare/loan proof.'}
+              </p>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-sky-300 bg-sky-50/75 p-4 flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-stone-900 text-white flex items-center justify-center shrink-0">
+              <UserCheck className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-extrabold text-sky-900">
+                {workerLang === 'ta'
+                  ? 'ஒப்பந்ததாரர் / முதலாளி (Employer · கூலி கொடுப்பவர்)'
+                  : workerLang === 'hi'
+                  ? 'ठेकेदार / मालिक (Employer · भुगतान करने वाले)'
+                  : 'Employer / Contractor (Assigns Work & Pays Wages)'}
+              </div>
+              <div className="text-base font-extrabold text-stone-900 truncate mt-0.5">
+                {employerName || '—'}
+              </div>
+              <p className="text-xs text-stone-700 mt-0.5">
+                {workerLang === 'ta'
+                  ? 'வேலை வழங்குபவர்; ஒப்பந்த விதி, முன்பணம் மற்றும் சம்பளத்தை உறுதிப்படுத்துபவர்.'
+                  : workerLang === 'hi'
+                  ? 'काम व ठेका देते हैं; शर्तों, एडवांस और भुगतान की पुष्टि करते हैं।'
+                  : 'Hires for the job, agrees on daily rate & payday, and confirms cash/UPI payouts.'}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Active Holder Switcher */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-stone-100">
+          <span className="text-xs font-bold text-stone-600">
+            {workerLang === 'ta'
+              ? 'இந்த போனை பயன்படுத்துபவர்:'
+              : workerLang === 'hi'
+              ? 'अभी फ़ोन किसके पास है:'
+              : 'Currently holding this phone:'}
+          </span>
+          <div className="flex flex-wrap gap-2">
+            {(['worker', 'employer', 'both'] as const).map((role) => (
+              <button
+                key={role}
+                type="button"
+                onClick={() => onChangeActiveRole(role)}
+                className={`min-h-[36px] px-3 py-1 rounded-lg text-xs font-bold border flex items-center gap-1.5 transition-colors ${
+                  activeRole === role
+                    ? 'bg-stone-900 text-white border-stone-900'
+                    : 'bg-stone-50 text-stone-700 border-stone-200 hover:bg-stone-100'
+                }`}
+              >
+                {role === 'worker' && <HardHat className="w-3.5 h-3.5" />}
+                {role === 'employer' && <UserCheck className="w-3.5 h-3.5" />}
+                {role === 'both' && <Users className="w-3.5 h-3.5" />}
+                <span>
+                  {role === 'worker'
+                    ? `${workerName || 'Worker'} (Worker)`
+                    : role === 'employer'
+                    ? `${employerName || 'Employer'} (Employer)`
+                    : 'Both Together'}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {roleIssues.length > 0 && (
+          <div className="rounded-xl border border-red-300 bg-red-50 px-3.5 py-2.5 text-xs text-red-900 flex items-start gap-2">
+            <AlertTriangle className="w-4 h-4 text-red-700 shrink-0 mt-0.5" />
+            <div className="space-y-0.5">
+              {roleIssues.map((issue) => (
+                <div key={issue.id}>
+                  <span className="font-extrabold">{issue.title}: </span>
+                  <span>{issue.detail}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* Fast Vector DB Semantic Search (Schemes, Rules & Room Agreements) */}
+      <section className="rounded-2xl border border-stone-200/90 bg-white p-5 sm:p-6 shadow-[0_1px_3px_rgba(0,0,0,0.03)] space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Database className="w-5 h-5 text-amber-700 shrink-0" />
+            <div>
+              <h2 className="text-base font-extrabold text-stone-900">
+                Fast Vector Search (Schemes, Deals &amp; Rules)
+              </h2>
+              <p className="text-xs text-stone-600">
+                Sub-millisecond cosine vector lookup across PMSBY/PMJJBY schemes, welfare rules, guardrails &amp; room deals.
+              </p>
+            </div>
+          </div>
+          {vectorResult && (
+            <span className="font-mono-tabular text-[11px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg">
+              {vectorResult.tookMs} ms · {vectorResult.engine} · {vectorResult.totalIndexed} docs
+            </span>
+          )}
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            runVectorSearch(vectorQuery);
+          }}
+          className="flex flex-col sm:flex-row gap-2"
+        >
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={vectorQuery}
+              onChange={(e) => setVectorQuery(e.target.value)}
+              placeholder="Search e.g. '₹20 insurance claim', '90 days certificate', 'masonry OMR'..."
+              className="w-full min-h-[46px] rounded-xl border border-stone-300 pl-10 pr-3 text-sm font-medium text-stone-900 focus:outline-2 focus:outline-amber-600"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={searchingVector || !vectorQuery.trim()}
+            className="min-h-[46px] px-5 rounded-xl bg-stone-900 hover:bg-stone-800 disabled:bg-stone-300 text-white text-sm font-bold shrink-0"
+          >
+            {searchingVector ? 'Searching...' : 'Vector Search'}
+          </button>
+        </form>
+
+        <div className="flex flex-wrap gap-2">
+          {VECTOR_QUICK_QUERIES.map((q) => (
+            <button
+              key={q.label}
+              type="button"
+              onClick={() => runVectorSearch(q.query)}
+              className="min-h-[34px] px-3 py-1 rounded-lg border border-stone-200 bg-[#FAF8F4] hover:border-amber-500 text-xs font-bold text-stone-800 transition-colors"
+            >
+              {q.label}
+            </button>
+          ))}
+        </div>
+
+        {(vectorResult?.blocked || vectorResult?.error) && (
+          <div
+            role="alert"
+            className="rounded-xl border-2 border-red-500 bg-red-50 px-3.5 py-2.5 text-xs font-bold text-red-950 flex items-start gap-2"
+          >
+            <AlertTriangle className="w-4 h-4 text-red-700 shrink-0 mt-0.5" />
+            <span>
+              {vectorResult.error ||
+                'Blocked by safety guardrail: offensive or threatening language is not allowed.'}
+            </span>
+          </div>
+        )}
+
+        {vectorResult && vectorResult.hits.length > 0 && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+            {vectorResult.hits.map((hit) => {
+              const routeVal =
+                (hit.metadata?.route as string | undefined) ||
+                (hit.metadata?.tab as string | undefined) ||
+                (hit.metadata?.step as string | undefined);
+              const isStepRoute =
+                routeVal === 'lab' ||
+                routeVal === 'keypad' ||
+                routeVal === 'impact' ||
+                routeVal === 'dispute';
+              return (
+                <div
+                  key={hit.id}
+                  className="rounded-xl border border-stone-200 bg-[#FAF8F4] p-3 flex flex-col justify-between gap-2"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-extrabold text-stone-900 truncate">
+                        {hit.title}
+                      </span>
+                      <span className="font-mono-tabular text-[11px] font-bold text-amber-800 shrink-0">
+                        {Math.round(hit.score * 100)}% match
+                      </span>
+                    </div>
+                    <p className="text-xs text-stone-600 mt-1 line-clamp-2">
+                      {hit.snippet}
+                    </p>
+                  </div>
+                  {routeVal && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (isStepRoute) {
+                          onNavigateStep(routeVal as StepId);
+                        } else {
+                          onOpenFinanceTab(routeVal as FinanceTabId);
+                        }
+                      }}
+                      className="self-start text-[11px] font-extrabold text-amber-800 hover:underline flex items-center gap-1"
+                    >
+                      <span>Open Screen</span>
+                      <ArrowRight className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
       {/* Direct Finance, Evidence & Tool Links on Home Screen */}
       <section className="rounded-2xl border border-stone-200/90 bg-white p-5 sm:p-6 shadow-[0_1px_3px_rgba(0,0,0,0.03)] space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -465,10 +773,15 @@ export function LanguageStep({
       {/* Primary Next CTA */}
       <button
         type="button"
+        disabled={hasRoleBlocker}
         onClick={onNext}
-        className="w-full min-h-[60px] rounded-2xl bg-stone-900 hover:bg-stone-800 text-white text-lg font-extrabold flex items-center justify-center gap-3 transition-colors"
+        className="w-full min-h-[60px] rounded-2xl bg-stone-900 hover:bg-stone-800 disabled:bg-stone-300 disabled:text-stone-500 text-white text-lg font-extrabold flex items-center justify-center gap-3 transition-colors"
       >
-        <span>{copy.startSpokenDeal}</span>
+        <span>
+          {hasRoleBlocker
+            ? 'Enter distinct Worker & Employer names above first'
+            : copy.startSpokenDeal}
+        </span>
         <ArrowRight className="w-6 h-6" />
       </button>
     </div>

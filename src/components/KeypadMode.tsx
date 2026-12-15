@@ -475,81 +475,88 @@ export function KeypadMode({
 
   const activeDealSuffix = agreementId.split('-').pop() || verificationCode || '4821';
 
-  const resolvedDeal: ResolvedDealData = useMemo(() => {
-    const cleanCode = activeDealCode.trim();
+  const resolveDealForCode = useCallback(
+    (rawCode: string): ResolvedDealData => {
+      const cleanCode = rawCode.trim();
 
-    // 1. Match active deal (either active suffix, verificationCode, or '4821' if active matches construction demo)
-    if (
-      !cleanCode ||
-      cleanCode === activeDealSuffix ||
-      cleanCode === verificationCode
-    ) {
-      const summary = computeFinancialSummary(terms, checkIns, ledger);
-      const pendingEntry =
-        ledger.find((l) => !l.workerConfirmed && !l.disputed) || null;
+      // 1. Match active deal
+      if (
+        !cleanCode ||
+        cleanCode === activeDealSuffix ||
+        cleanCode === verificationCode
+      ) {
+        const summary = computeFinancialSummary(terms, checkIns, ledger);
+        const pendingEntry =
+          ledger.find((l) => !l.workerConfirmed && !l.disputed) || null;
+        return {
+          code: activeDealSuffix,
+          agreementId,
+          workerName,
+          employerName: 'Active Contractor',
+          terms,
+          summary,
+          pendingEntry,
+        };
+      }
+
+      // 2. Match saved IndexedDB records
+      const saved = savedAgreements.find(
+        (r) =>
+          r.agreementId.endsWith(cleanCode) || r.verification.code === cleanCode
+      );
+      if (saved) {
+        const savedLedger = saved.ledger || [];
+        return {
+          code: cleanCode,
+          agreementId: saved.agreementId,
+          workerName: saved.workerName,
+          employerName: saved.employerName,
+          terms: saved.terms,
+          summary: computeFinancialSummary(saved.terms, saved.checkIns, savedLedger),
+          pendingEntry:
+            savedLedger.find((l) => !l.workerConfirmed && !l.disputed) || null,
+        };
+      }
+
+      // 3. Match preloaded scenario by dealCode (e.g. 4821, 6104, 3095)
+      const sc =
+        SAMPLE_SCENARIOS.find((s) => s.dealCode === cleanCode) ||
+        SAMPLE_SCENARIOS[0];
+      const pseudoLedger = sc.initialLedger.map((l) => ({
+        ...l,
+        prevHash: '',
+        entryHash: '',
+      }));
       return {
-        code: activeDealSuffix,
-        agreementId,
-        workerName,
-        employerName: 'Active Contractor',
-        terms,
-        summary,
-        pendingEntry,
+        code: sc.dealCode,
+        agreementId: `ZBN-2026-${sc.dealCode}`,
+        workerName: sc.workerName,
+        employerName: sc.employerName,
+        terms: sc.defaultTerms,
+        summary: computeFinancialSummary(
+          sc.defaultTerms,
+          sc.initialCheckIns,
+          pseudoLedger
+        ),
+        pendingEntry: null,
       };
-    }
+    },
+    [
+      activeDealSuffix,
+      agreementId,
+      checkIns,
+      ledger,
+      savedAgreements,
+      terms,
+      verificationCode,
+      workerName,
+    ]
+  );
 
-    // 2. Match saved IndexedDB records
-    const saved = savedAgreements.find(
-      (r) =>
-        r.agreementId.endsWith(cleanCode) || r.verification.code === cleanCode
-    );
-    if (saved) {
-      const savedLedger = saved.ledger || [];
-      return {
-        code: cleanCode,
-        agreementId: saved.agreementId,
-        workerName: saved.workerName,
-        employerName: saved.employerName,
-        terms: saved.terms,
-        summary: computeFinancialSummary(saved.terms, saved.checkIns, savedLedger),
-        pendingEntry:
-          savedLedger.find((l) => !l.workerConfirmed && !l.disputed) || null,
-      };
-    }
-
-    // 3. Match preloaded scenario by dealCode (e.g. 4821, 6104, 3095)
-    const sc =
-      SAMPLE_SCENARIOS.find((s) => s.dealCode === cleanCode) ||
-      SAMPLE_SCENARIOS[0];
-    const pseudoLedger = sc.initialLedger.map((l) => ({
-      ...l,
-      prevHash: '',
-      entryHash: '',
-    }));
-    return {
-      code: sc.dealCode,
-      agreementId: `ZBN-2026-${sc.dealCode}`,
-      workerName: sc.workerName,
-      employerName: sc.employerName,
-      terms: sc.defaultTerms,
-      summary: computeFinancialSummary(
-        sc.defaultTerms,
-        sc.initialCheckIns,
-        pseudoLedger
-      ),
-      pendingEntry: null,
-    };
-  }, [
-    activeDealCode,
-    activeDealSuffix,
-    agreementId,
-    checkIns,
-    ledger,
-    savedAgreements,
-    terms,
-    verificationCode,
-    workerName,
-  ]);
+  const resolvedDeal: ResolvedDealData = useMemo(
+    () => resolveDealForCode(activeDealCode),
+    [activeDealCode, resolveDealForCode]
+  );
 
   useEffect(() => {
     return () => stopSpeaking();
@@ -602,19 +609,21 @@ export function KeypadMode({
         return;
       }
 
+      const targetCode = clean || activeDealSuffix;
+      const nextDeal = resolveDealForCode(targetCode);
       setLookupError(null);
-      setActiveDealCode(clean || activeDealSuffix);
+      setActiveDealCode(targetCode);
       setStage('summary_menu');
       setDialedCode('');
 
-      // Speak retrieved deal summary in active IVR language
-      const nextPrompt = IVR_PROMPTS[ivrLang].menuInstruction(resolvedDeal);
+      // Speak the newly looked-up deal summary synchronously
+      const nextPrompt = IVR_PROMPTS[ivrLang].menuInstruction(nextDeal);
       speakText(nextPrompt, ivrLang);
     },
     [
       activeDealSuffix,
       ivrLang,
-      resolvedDeal,
+      resolveDealForCode,
       savedAgreements,
       ui,
       verificationCode,

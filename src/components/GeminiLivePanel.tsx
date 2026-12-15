@@ -1,4 +1,5 @@
 import {
+  AlertTriangle,
   ArrowUpRight,
   Mic,
   MicOff,
@@ -12,7 +13,13 @@ import { useEffect, useRef, useState } from 'react';
 import { LANGUAGES } from '../data/samples';
 import { AgreementTerms, LanguageCode, StepId } from '../types';
 import { PcmAudioPlayer, float32ToPcm16Base64 } from '../utils/audioPcm';
+import {
+  RoleMismatchResult,
+  checkSpeakerRoleMismatch,
+  checkTextSafetyGuardrail,
+} from '../utils/guardrails';
 import { registerExternalVoiceStopper, stopSpeaking } from '../utils/speech';
+import { ActiveUserRole } from './PreLaunchLanguageGate';
 
 export interface LiveDealUpdate extends Partial<AgreementTerms> {
   spokenSummary?: string;
@@ -27,6 +34,10 @@ interface LiveMessageItem {
 
 interface GeminiLivePanelProps {
   selectedLang: LanguageCode;
+  activeRole?: ActiveUserRole;
+  workerName?: string;
+  employerName?: string;
+  onSwitchRole?: (role: 'worker' | 'employer') => void;
   onNavigateToScreen: (screen: StepId) => void;
   onChangeLanguage: (lang: LanguageCode) => void;
   onUseSampleDeal: () => void;
@@ -62,6 +73,10 @@ const QUICK_COMMANDS = [
 
 export function GeminiLivePanel({
   selectedLang,
+  activeRole = 'both',
+  workerName = 'Worker',
+  employerName = 'Employer',
+  onSwitchRole,
   onNavigateToScreen,
   onChangeLanguage,
   onUseSampleDeal,
@@ -77,6 +92,7 @@ export function GeminiLivePanel({
   const [typedInput, setTypedInput] = useState('');
   const [messages, setMessages] = useState<LiveMessageItem[]>([]);
   const [errorText, setErrorText] = useState<string | null>(null);
+  const [roleWarning, setRoleWarning] = useState<RoleMismatchResult | null>(null);
   const [keyConfigured, setKeyConfigured] = useState<boolean | null>(null);
 
   const wsRef = useRef<WebSocket | null>(null);
@@ -85,6 +101,8 @@ export function GeminiLivePanel({
   const streamRef = useRef<MediaStream | null>(null);
   const processorRef = useRef<ScriptProcessorNode | null>(null);
   const micActiveRef = useRef(false);
+  const activeRoleRef = useRef<ActiveUserRole>(activeRole);
+  activeRoleRef.current = activeRole;
 
   // Keep latest callbacks in refs to avoid stale closures inside ws.onmessage
   const callbacksRef = useRef({
@@ -256,7 +274,30 @@ export function GeminiLivePanel({
           }
 
           if (msg.inputTranscript) {
-            appendMessage('user', msg.inputTranscript);
+            const safety = checkTextSafetyGuardrail(msg.inputTranscript);
+            if (!safety.safe) {
+              const warning =
+                safety.reason ||
+                'Safety guardrail: offensive or threatening speech flagged.';
+              setErrorText(warning);
+              appendMessage('error', warning);
+            } else {
+              const currentRole = activeRoleRef.current;
+              if (currentRole === 'worker' || currentRole === 'employer') {
+                const roleCheck = checkSpeakerRoleMismatch(
+                  msg.inputTranscript,
+                  currentRole
+                );
+                if (roleCheck.mismatch) {
+                  setRoleWarning(roleCheck);
+                  appendMessage(
+                    'error',
+                    `Check the role: ${roleCheck.detail || roleCheck.title}`
+                  );
+                }
+              }
+              appendMessage('user', msg.inputTranscript);
+            }
           }
 
           if (msg.outputTranscript) {
@@ -395,6 +436,29 @@ export function GeminiLivePanel({
   const sendTextToLive = async (textToSend: string) => {
     const clean = textToSend.trim();
     if (!clean) return;
+    const safety = checkTextSafetyGuardrail(clean);
+    if (!safety.safe) {
+      const warning =
+        safety.reason ||
+        'Blocked by safety guardrail: offensive or threatening language is not permitted.';
+      setErrorText(warning);
+      setRoleWarning(null);
+      appendMessage('error', warning);
+      return;
+    }
+    if (activeRole === 'worker' || activeRole === 'employer') {
+      const roleCheck = checkSpeakerRoleMismatch(clean, activeRole);
+      if (roleCheck.mismatch) {
+        setRoleWarning(roleCheck);
+        setErrorText(null);
+        appendMessage(
+          'error',
+          `Check the role: ${roleCheck.detail || roleCheck.title}`
+        );
+        return;
+      }
+    }
+    setRoleWarning(null);
     stopSpeaking();
     setErrorText(null);
     appendMessage('user', clean);
@@ -501,6 +565,45 @@ export function GeminiLivePanel({
         {keyConfigured === false && !errorText && (
           <div className="rounded-2xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-bold text-amber-950">
             GEMINI_API_KEY is not set. Add GEMINI_API_KEY to your environment or .env to use Live AI Voice — all core Zubaan agreement steps still work without a key.
+          </div>
+        )}
+
+        {roleWarning && (
+          <div
+            role="alert"
+            className="rounded-2xl border-2 border-amber-500 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950 flex flex-wrap items-center justify-between gap-2"
+          >
+            <div className="flex items-start gap-2 min-w-0">
+              <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+              <div>
+                <div className="font-extrabold">Check the role</div>
+                <div className="font-semibold">{roleWarning.detail}</div>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              {onSwitchRole && roleWarning.suggestedRole && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSwitchRole(roleWarning.suggestedRole!);
+                    setRoleWarning(null);
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg bg-amber-700 hover:bg-amber-800 text-white font-extrabold text-[11px]"
+                >
+                  Switch to{' '}
+                  {roleWarning.suggestedRole === 'employer'
+                    ? `Employer (${employerName})`
+                    : `Worker (${workerName})`}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setRoleWarning(null)}
+                className="text-[11px] font-bold text-amber-900 underline"
+              >
+                Dismiss
+              </button>
+            </div>
           </div>
         )}
 

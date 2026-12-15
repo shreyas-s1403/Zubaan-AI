@@ -20,6 +20,7 @@ import {
   containsForbiddenSensitiveTerms,
   formatRupees,
 } from '../../utils/finance';
+import { checkTextSafetyGuardrail } from '../../utils/guardrails';
 import { AnimatedCheckmark } from '../AnimatedCheckmark';
 import { SpeakButton } from '../SpeakButton';
 
@@ -214,6 +215,15 @@ export function PaydayTab({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
+
+    const refSafety = checkTextSafetyGuardrail(refInput);
+    if (!refSafety.safe) {
+      setFormError(
+        refSafety.reason ||
+          'Flagged by safety guardrail: offensive or unsafe text is not permitted.'
+      );
+      return;
+    }
 
     if (containsForbiddenSensitiveTerms(refInput)) {
       setFormError(

@@ -26,6 +26,7 @@ import {
   isLedgerEntryConfirmed,
   verifyLedgerChain,
 } from '../../utils/finance';
+import { checkTextSafetyGuardrail } from '../../utils/guardrails';
 import { AnimatedCheckmark } from '../AnimatedCheckmark';
 import { SpeakButton } from '../SpeakButton';
 
@@ -122,6 +123,15 @@ export function WageLedgerTab({
   const handleSubmitEntry = (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
+
+    const noteSafety = checkTextSafetyGuardrail(`${txRefInput} ${noteInput}`);
+    if (!noteSafety.safe) {
+      setFormError(
+        noteSafety.reason ||
+          'Flagged by safety guardrail: offensive or threatening language is not permitted.'
+      );
+      return;
+    }
 
     if (
       containsForbiddenSensitiveTerms(noteInput) ||
@@ -532,6 +542,15 @@ export function WageLedgerTab({
                             <button
                               type="button"
                               onClick={() => {
+                                const reasonCheck =
+                                  checkTextSafetyGuardrail(disputeReason);
+                                if (!reasonCheck.safe) {
+                                  setFormError(
+                                    reasonCheck.reason ||
+                                      'Flagged by safety guardrail: offensive or unsafe language is not permitted.'
+                                  );
+                                  return;
+                                }
                                 onDisputeEntry(
                                   item.id,
                                   Number(reportedAmt) || 0,

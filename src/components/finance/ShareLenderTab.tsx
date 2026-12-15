@@ -16,6 +16,7 @@ import {
   SealedEvidence,
 } from '../../types';
 import { formatRupees } from '../../utils/finance';
+import { checkTextSafetyGuardrail } from '../../utils/guardrails';
 import {
   createLenderShareLink,
   revokeLenderShareLink,
@@ -143,6 +144,14 @@ export function ShareLenderTab({
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!consentTicked) return;
+    const safety = checkTextSafetyGuardrail(`${recipientLabel} ${purpose}`);
+    if (!safety.safe) {
+      setErrorMsg(
+        safety.reason ||
+          'Flagged by safety guardrail: offensive or unsafe text is not permitted.'
+      );
+      return;
+    }
     setErrorMsg(null);
     setCreating(true);
     try {

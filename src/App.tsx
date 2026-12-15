@@ -20,7 +20,10 @@ import { HelperView } from './components/HelperView';
 import { ImpactPage } from './components/ImpactPage';
 import { KeypadMode } from './components/KeypadMode';
 import { LanguageStep } from './components/LanguageStep';
-import { PreLaunchLanguageGate } from './components/PreLaunchLanguageGate';
+import {
+  ActiveUserRole,
+  PreLaunchLanguageGate,
+} from './components/PreLaunchLanguageGate';
 import { ProgressHeader } from './components/ProgressHeader';
 import { ReadBackStep } from './components/ReadBackStep';
 import { SealStep } from './components/SealStep';
@@ -82,6 +85,7 @@ import {
   recordRoomEvent,
 } from './utils/roomEvents';
 import { speakText, stopSpeaking } from './utils/speech';
+import { upsertVectorRecord } from './utils/vectorSearch';
 
 const EMPTY_TERMS: AgreementTerms = {
   workType: '',
@@ -154,6 +158,7 @@ export default function App() {
   const [paydayDemoActive, setPaydayDemoActive] = useState<boolean>(false);
 
   const [agreementId, setAgreementId] = useState<string>(() => makeAgreementId());
+  const [activeRole, setActiveRole] = useState<ActiveUserRole>('worker');
   const [workerName, setWorkerName] = useState(initialScenario.workerName);
   const [employerName, setEmployerName] = useState(initialScenario.employerName);
   const [workerLang, setWorkerLang] = useState<LanguageCode>(
@@ -359,11 +364,24 @@ export default function App() {
     };
   }, []);
 
-  const handleEnterFromGate = (chosenLang: LanguageCode, targetStep: StepId = 'language') => {
+  const handleEnterFromGate = (
+    chosenLang: LanguageCode,
+    targetStep: StepId = 'language',
+    roleInfo?: {
+      activeRole: ActiveUserRole;
+      workerName: string;
+      employerName: string;
+    }
+  ) => {
     stopSpeaking();
     setWorkerLang(chosenLang);
     if (chosenLang === 'en' && employerLang === 'en') {
       setEmployerLang('ta');
+    }
+    if (roleInfo) {
+      setActiveRole(roleInfo.activeRole);
+      if (roleInfo.workerName) setWorkerName(roleInfo.workerName);
+      if (roleInfo.employerName) setEmployerName(roleInfo.employerName);
     }
     setHasEnteredApp(true);
     setCurrentStep(targetStep);
@@ -704,11 +722,21 @@ export default function App() {
         assurance,
         documentCheck: docCheckToUse.fileName ? docCheckToUse : null,
       });
+
+      upsertVectorRecord({
+        id: `agr-${agreementId}`,
+        roomId,
+        category: 'agreement',
+        title: `Sealed Agreement ${agreementId}: ${workerName} (Worker) & ${employerName} (Employer)`,
+        text: `${terms.workType} at ${terms.place}. Daily wage ${terms.dailyRate || 0} rupees for ${terms.days || 0} days. Total ${terms.totalExpectedPay || 0} rupees, advance ${terms.advance || 0}, payday ${terms.payday}. Sealed assurance ${assurance}.`,
+        metadata: { tab: 'dashboard', agreementId },
+      });
     },
     [
       agreementId,
       employerLang,
       employerName,
+      roomId,
       terms,
       verification,
       workerLang,
@@ -776,6 +804,14 @@ export default function App() {
     ).then(setLedger);
     setCaseNotes(scenario.sampleDealNote);
     emitRoomEvent('agreement_created', nextId);
+    upsertVectorRecord({
+      id: `agr-${nextId}`,
+      roomId,
+      category: 'agreement',
+      title: `${scenario.title}: ${scenario.workerName} (Worker) & ${scenario.employerName} (Employer)`,
+      text: `${scenario.sampleDealNote} ${scenario.defaultTerms.workType} at ${scenario.defaultTerms.place}. Rate ${scenario.defaultTerms.dailyRate} rupees/day for ${scenario.defaultTerms.days} days.`,
+      metadata: { tab: 'dashboard', agreementId: nextId },
+    });
     navigateTo(goToStep, scenario.defaultTerms, suppressAutoGuide);
   };
 
@@ -872,6 +908,14 @@ export default function App() {
     await emitRoomEvent('agreement_created', demoId);
     await emitRoomEvent('confirmed_by_both', demoId);
     await emitRoomEvent('drift_caught', demoId);
+    upsertVectorRecord({
+      id: `agr-${demoId}`,
+      roomId,
+      category: 'ledger',
+      title: `Payday Dispute Demo ${demoId}: Karthik (Worker) vs Murugan (Contractor)`,
+      text: `800 rupees per day for 6 days masonry at OMR Sholinganallur minus 1000 advance equals 3800 rupees due vs contractor claimed 2600 rupees. Includes 90-day certificate and UPI receipt.`,
+      metadata: { tab: 'payday', agreementId: demoId },
+    });
     navigateTo('finance', demoTerms, true);
   };
 
@@ -1058,6 +1102,9 @@ export default function App() {
           >
             <PreLaunchLanguageGate
               initialLang={workerLang}
+              initialWorkerName={workerName}
+              initialEmployerName={employerName}
+              initialRole={activeRole}
               onEnterApp={handleEnterFromGate}
             />
           </motion.div>
@@ -1094,6 +1141,10 @@ export default function App() {
           {showLiveVoice && (
             <GeminiLivePanel
               selectedLang={workerLang}
+              activeRole={activeRole}
+              workerName={workerName}
+              employerName={employerName}
+              onSwitchRole={(role) => setActiveRole(role)}
               onNavigateToScreen={(screen) => navigateTo(screen, undefined, true)}
               onChangeLanguage={(lang) => setWorkerLang(lang)}
               onUseSampleDeal={() =>
@@ -1168,12 +1219,15 @@ export default function App() {
 
             {currentStep === 'language' && (
               <LanguageStep
+                roomId={roomId}
+                activeRole={activeRole}
                 workerName={workerName}
                 employerName={employerName}
                 workerLang={workerLang}
                 employerLang={employerLang}
                 savedAgreements={savedAgreements}
                 activeAgreementId={agreementId}
+                onChangeActiveRole={setActiveRole}
                 onChangeWorkerLang={setWorkerLang}
                 onChangeEmployerLang={setEmployerLang}
                 onChangeNames={(w, e) => {
@@ -1195,11 +1249,13 @@ export default function App() {
 
             {currentStep === 'deal' && (
               <DealStep
+                activeRole={activeRole}
                 workerName={workerName}
                 employerName={employerName}
                 workerLang={workerLang}
                 employerLang={employerLang}
                 transcript={transcript}
+                onChangeActiveRole={setActiveRole}
                 onAddEntry={(entry) => setTranscript((prev) => [...prev, entry])}
                 onClearTranscript={() => setTranscript([])}
                 onExtractTerms={handleExtractFromTranscript}

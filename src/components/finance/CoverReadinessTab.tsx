@@ -534,7 +534,12 @@ export function CoverReadinessTab({
         }
       }
 
-      const merged = { ...localHints, ...serverFields };
+      const merged: ExtractedDocFields = { ...localHints };
+      for (const [k, v] of Object.entries(serverFields)) {
+        if (v !== undefined && v !== null && v !== '') {
+          (merged as Record<string, unknown>)[k] = v;
+        }
+      }
       const allFilled = Array.from(
         new Set([...locallyFilled, ...applyExtractedFields(serverFields)])
       );

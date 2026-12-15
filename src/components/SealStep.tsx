@@ -22,6 +22,7 @@ import {
   LanguageCode,
   SealedEvidence,
 } from '../types';
+import { checkTextSafetyGuardrail } from '../utils/guardrails';
 import type { FinanceTabId } from './FinanceHub';
 import { SpeakButton } from './SpeakButton';
 import { TermsCardGrid } from './TermsCardGrid';
@@ -56,6 +57,7 @@ export function SealStep({
   onOpenFinanceTab,
 }: SealStepProps) {
   const [copiedHash, setCopiedHash] = useState(false);
+  const [docSafetyError, setDocSafetyError] = useState<string | null>(null);
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -81,6 +83,15 @@ export function SealStep({
   };
 
   const handleDocNameChange = (nameVal: string) => {
+    const safety = checkTextSafetyGuardrail(nameVal);
+    if (!safety.safe) {
+      setDocSafetyError(
+        safety.reason ||
+          'Flagged by safety guardrail: offensive or unsafe text is not permitted.'
+      );
+      return;
+    }
+    setDocSafetyError(null);
     const matched =
       nameVal.trim().length > 1 &&
       (nameVal.trim().toLowerCase() === workerName.trim().toLowerCase() ||
@@ -191,6 +202,15 @@ export function SealStep({
             <span>{sealed ? 'Update Seal & Hash' : 'Compute SHA-256 & Seal'}</span>
           </button>
         </div>
+
+        {docSafetyError && (
+          <div
+            role="alert"
+            className="rounded-xl border-2 border-red-500 bg-red-50 px-3.5 py-2.5 text-xs font-bold text-red-900"
+          >
+            {docSafetyError}
+          </div>
+        )}
       </section>
 
       {/* Sealed Evidence Card */}

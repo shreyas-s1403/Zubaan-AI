@@ -113,8 +113,16 @@ export function extractTermsFromTranscript(
     days: existing?.days ?? null,
     advance: existing?.advance ?? null,
     payday: existing?.payday || '',
+    timings: existing?.timings || '',
     totalExpectedPay: existing?.totalExpectedPay ?? null,
   };
+
+  const timingMatch = rawText.match(
+    /\b(\d{1,2}(?::\d{2})?\s*(?:am|pm)\s*(?:-|to|–)\s*\d{1,2}(?::\d{2})?\s*(?:am|pm)(?:\s*\([^)]+\))?)/i
+  );
+  if (timingMatch) {
+    result.timings = timingMatch[1].trim();
+  }
 
   // 1. Days
   const daysRegex =
@@ -127,7 +135,7 @@ export function extractTermsFromTranscript(
 
   // 2. Daily rate
   const rateRegex =
-    /(?:rs\.?|₹|தினம்|நாள் ஒன்றுக்கு)?\s*((?:\b\d+\b|(?:ek|do|teen|chaar|char|paanch|panch|chhe|che|saat|aath|nau|das|bees|tees|pachas)\s+(?:sau|so|hundred)|sau|so|நானூறு|ஐந்நூறு|ஆறுநூறு|எழுநூறு|எண்ணூறு|ennooru|aarunooru|naanooru)\s*)\s*(?:rupaye|rupees|rs|ரூபாய்)?\s*(?:roz|per day|daily|rozana|dihadi|a day|தினம்|சம்பளம்)?/i;
+    /(?:rs\.?|₹|தினம்|நாள் ஒன்றுக்கு)?\s*((?:\b\d+\b|\b(?:ek|do|teen|chaar|char|paanch|panch|chhe|che|saat|aath|nau|das|bees|tees|pachas)\s+(?:sau|so|hundred)\b|\b(?:sau|so)\b|நானூறு|ஐந்நூறு|ஆறுநூறு|எழுநூறு|எண்ணூறு|\b(?:ennooru|aarunooru|naanooru)\b)\s*)\s*(?:rupaye|rupees|rs|ரூபாய்)?\s*(?:roz|per day|daily|rozana|dihadi|a day|தினம்|சம்பளம்)?/i;
   const rateMatch = text.match(rateRegex);
   if (rateMatch && (/roz|per day|daily|rozana|dihadi|a day|தினம்|எண்ணூறு|ஆறுநூறு|நானூறு|ஐந்நூறு/i.test(rateMatch[0]) || /தினம்/i.test(text))) {
     const val = parsePhraseNumber(rateMatch[1]);

@@ -1,42 +1,63 @@
 import {
+  AlertTriangle,
   ArrowRight,
   HardHat,
   Mic,
   MicOff,
+  ShieldAlert,
   Sparkles,
   Trash2,
   UserCheck,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { UI_COPY } from '../data/i18n';
 import { LANGUAGES, SAMPLE_HINDI_DEAL, SAMPLE_TAMIL_DEAL } from '../data/samples';
 import { LanguageCode, PartyRole, TranscriptEntry } from '../types';
+import {
+  RoleMismatchResult,
+  checkSpeakerRoleMismatch,
+  checkTextSafetyGuardrail,
+  sanitizeAndCheckPii,
+} from '../utils/guardrails';
 import {
   RecognitionHandle,
   isSpeechRecognitionSupported,
   speakText,
   startSpeechRecognition,
 } from '../utils/speech';
+import { ActiveUserRole } from './PreLaunchLanguageGate';
 import { SpeakButton } from './SpeakButton';
 
 interface DealStepProps {
+  activeRole?: ActiveUserRole;
   workerName: string;
   employerName: string;
   workerLang: LanguageCode;
   employerLang: LanguageCode;
   transcript: TranscriptEntry[];
+  onChangeActiveRole?: (role: ActiveUserRole) => void;
   onAddEntry: (entry: TranscriptEntry) => void;
   onClearTranscript: () => void;
   onExtractTerms: () => void;
 }
 
+interface PendingRoleMismatch {
+  text: string;
+  speaker: PartyRole;
+  lang: LanguageCode;
+  result: RoleMismatchResult;
+  source: 'mic' | 'typed';
+}
+
 export function DealStep({
+  activeRole = 'both',
   workerName,
   employerName,
   workerLang,
   employerLang,
   transcript,
+  onChangeActiveRole,
   onAddEntry,
   onClearTranscript,
   onExtractTerms,
@@ -45,11 +66,52 @@ export function DealStep({
   const [activeMic, setActiveMic] = useState<PartyRole | null>(null);
   const [interimText, setInterimText] = useState('');
   const [micNotice, setMicNotice] = useState<string | null>(null);
-  const [typedSpeaker, setTypedSpeaker] = useState<PartyRole>('worker');
+  const [privacyWarnings, setPrivacyWarnings] = useState<string[]>([]);
+  const [safetyBlockMsg, setSafetyBlockMsg] = useState<string | null>(null);
+  const [roleMismatchWarning, setRoleMismatchWarning] =
+    useState<PendingRoleMismatch | null>(null);
+  const [typedSpeaker, setTypedSpeaker] = useState<PartyRole>(
+    activeRole === 'employer' ? 'employer' : 'worker'
+  );
   const [typedValue, setTypedValue] = useState('');
   const recRef = useRef<RecognitionHandle | null>(null);
 
+  useEffect(() => {
+    if (activeRole === 'worker' || activeRole === 'employer') {
+      setTypedSpeaker(activeRole);
+    }
+  }, [activeRole]);
+
   const micAvailable = isSpeechRecognitionSupported();
+
+  const commitEntry = (
+    rawText: string,
+    speaker: PartyRole,
+    idPrefix: string
+  ) => {
+    const check = sanitizeAndCheckPii(rawText);
+    if (check.triggered) {
+      setPrivacyWarnings(check.warnings);
+    } else if (idPrefix === 'typed') {
+      setPrivacyWarnings([]);
+    }
+    const lang = speaker === 'worker' ? workerLang : employerLang;
+    const speakerName = speaker === 'worker' ? workerName : employerName;
+    onAddEntry({
+      id: `${idPrefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      speaker,
+      speakerName,
+      language: lang,
+      text: check.cleanText,
+      timestamp: new Date().toLocaleTimeString([], {
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+    });
+    if (idPrefix === 'typed') {
+      setTypedValue('');
+    }
+  };
 
   const toggleMic = (role: PartyRole) => {
     if (activeMic === role) {
@@ -68,22 +130,35 @@ export function DealStep({
     setActiveMic(role);
 
     const lang = role === 'worker' ? workerLang : employerLang;
-    const name = role === 'worker' ? workerName : employerName;
 
     recRef.current = startSpeechRecognition(lang, {
       onInterim: (t) => setInterimText(t),
       onFinal: (finalText) => {
-        onAddEntry({
-          id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          speaker: role,
-          speakerName: name,
-          language: lang,
-          text: finalText,
-          timestamp: new Date().toLocaleTimeString([], {
-            hour: '2-digit',
-            minute: '2-digit',
-          }),
-        });
+        const safety = checkTextSafetyGuardrail(finalText);
+        if (!safety.safe) {
+          setSafetyBlockMsg(
+            safety.reason ||
+              'Blocked by safety guardrail: offensive or threatening language is not permitted.'
+          );
+          setRoleMismatchWarning(null);
+          setInterimText('');
+          return;
+        }
+        setSafetyBlockMsg(null);
+        const roleCheck = checkSpeakerRoleMismatch(finalText, role);
+        if (roleCheck.mismatch) {
+          setRoleMismatchWarning({
+            text: finalText,
+            speaker: role,
+            lang,
+            result: roleCheck,
+            source: 'mic',
+          });
+          setInterimText('');
+          return;
+        }
+        setRoleMismatchWarning(null);
+        commitEntry(finalText, role, 'mic');
         setInterimText('');
       },
       onError: (msg) => {
@@ -99,6 +174,7 @@ export function DealStep({
 
   const handleUseSampleDeal = (sampleLang: 'ta' | 'hi') => {
     setMicNotice(null);
+    setRoleMismatchWarning(null);
     const sampleText = sampleLang === 'ta' ? SAMPLE_TAMIL_DEAL : SAMPLE_HINDI_DEAL;
     onAddEntry({
       id: `sample-${Date.now()}`,
@@ -118,22 +194,163 @@ export function DealStep({
     e.preventDefault();
     const cleaned = typedValue.trim();
     if (!cleaned) return;
-    onAddEntry({
-      id: `typed-${Date.now()}`,
-      speaker: typedSpeaker,
-      speakerName: typedSpeaker === 'worker' ? workerName : employerName,
-      language: typedSpeaker === 'worker' ? workerLang : employerLang,
-      text: cleaned,
-      timestamp: new Date().toLocaleTimeString([], {
-        hour: '2-digit',
-        minute: '2-digit',
-      }),
-    });
-    setTypedValue('');
+    const safety = checkTextSafetyGuardrail(cleaned);
+    if (!safety.safe) {
+      setSafetyBlockMsg(
+        safety.reason ||
+          'Blocked by safety guardrail: offensive or threatening language is not permitted.'
+      );
+      setRoleMismatchWarning(null);
+      return;
+    }
+    setSafetyBlockMsg(null);
+    const roleCheck = checkSpeakerRoleMismatch(cleaned, typedSpeaker);
+    if (roleCheck.mismatch) {
+      setRoleMismatchWarning({
+        text: cleaned,
+        speaker: typedSpeaker,
+        lang: typedSpeaker === 'worker' ? workerLang : employerLang,
+        result: roleCheck,
+        source: 'typed',
+      });
+      return;
+    }
+    setRoleMismatchWarning(null);
+    commitEntry(cleaned, typedSpeaker, 'typed');
   };
 
   return (
     <div className="space-y-6">
+      {safetyBlockMsg && (
+        <div
+          role="alert"
+          className="rounded-2xl border-2 border-red-600 bg-red-50 px-4 py-3 text-xs text-red-950 flex items-start justify-between gap-3"
+        >
+          <div className="flex items-start gap-2">
+            <ShieldAlert className="w-5 h-5 text-red-700 shrink-0 mt-0.5" />
+            <div className="space-y-0.5">
+              <div className="font-extrabold text-sm text-red-900">
+                Offensive / Threatening Content Guardrail Triggered
+              </div>
+              <div className="font-semibold">{safetyBlockMsg}</div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setSafetyBlockMsg(null)}
+            className="text-xs font-bold text-red-900 underline shrink-0"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {roleMismatchWarning && (
+        <div
+          role="alert"
+          className="rounded-2xl border-2 border-amber-600 bg-amber-50 px-4 py-3.5 text-xs text-amber-950 space-y-3"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <div className="font-extrabold text-sm text-amber-950">
+                  Check the Role — Speaker Guardrail Flagged
+                </div>
+                <div className="font-semibold text-amber-900">
+                  {roleMismatchWarning.result.detail}
+                </div>
+                <div className="text-xs italic text-stone-700">
+                  &ldquo;{roleMismatchWarning.text}&rdquo;
+                </div>
+              </div>
+            </div>
+            <SpeakButton
+              text={
+                roleMismatchWarning.result.detail ||
+                'Check the role. The statement matches the other party.'
+              }
+              lang={workerLang}
+              ariaLabel="Hear role check warning"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            {roleMismatchWarning.result.suggestedRole && (
+              <button
+                type="button"
+                onClick={() => {
+                  const nextRole = roleMismatchWarning.result.suggestedRole!;
+                  if (activeRole !== 'both') {
+                    onChangeActiveRole?.(nextRole);
+                  }
+                  setTypedSpeaker(nextRole);
+                  commitEntry(
+                    roleMismatchWarning.text,
+                    nextRole,
+                    roleMismatchWarning.source
+                  );
+                  setRoleMismatchWarning(null);
+                }}
+                className="min-h-[40px] px-3.5 py-2 rounded-xl bg-amber-700 hover:bg-amber-800 text-white font-extrabold text-xs transition-colors"
+              >
+                Switch to{' '}
+                {roleMismatchWarning.result.suggestedRole === 'employer'
+                  ? `Employer (${employerName})`
+                  : `Worker (${workerName})`}{' '}
+                &amp; Add Line
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                commitEntry(
+                  roleMismatchWarning.text,
+                  roleMismatchWarning.speaker,
+                  roleMismatchWarning.source
+                );
+                setRoleMismatchWarning(null);
+              }}
+              className="min-h-[40px] px-3 py-2 rounded-xl border border-amber-400 bg-white hover:bg-amber-100 text-amber-950 font-bold text-xs transition-colors"
+            >
+              Keep as{' '}
+              {roleMismatchWarning.speaker === 'worker'
+                ? `Worker (${workerName})`
+                : `Employer (${employerName})`}{' '}
+              Anyway
+            </button>
+            <button
+              type="button"
+              onClick={() => setRoleMismatchWarning(null)}
+              className="text-xs font-bold text-amber-900 underline ml-auto"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
+
+      {privacyWarnings.length > 0 && (
+        <div className="rounded-2xl border border-amber-400 bg-amber-50 px-4 py-3 text-xs text-amber-950 flex items-start justify-between gap-3">
+          <div className="flex items-start gap-2">
+            <ShieldAlert className="w-4 h-4 text-amber-800 shrink-0 mt-0.5" />
+            <div className="space-y-0.5">
+              <div className="font-extrabold">Privacy & Secret Guardrail Triggered</div>
+              {privacyWarnings.map((w, idx) => (
+                <div key={idx}>{w}</div>
+              ))}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setPrivacyWarnings([])}
+            className="text-xs font-bold text-amber-900 underline shrink-0"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
       {/* Large Mic Controls for Each Person */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <button
@@ -159,7 +376,14 @@ export function DealStep({
             )}
           </div>
           <div className="text-center">
-            <div className="text-lg font-extrabold flex items-center justify-center gap-2">
+            <div className="text-[11px] font-bold opacity-85">
+              {workerLang === 'ta'
+                ? 'தொழிலாளர் · கூலி பெறுபவர்'
+                : workerLang === 'hi'
+                ? 'मज़दूर · मजदूरी पाने वाला'
+                : 'Worker · Receiving Wages'}
+            </div>
+            <div className="text-lg font-extrabold flex items-center justify-center gap-2 mt-0.5">
               <HardHat className="w-5 h-5" aria-hidden="true" />
               <span>{workerName}</span>
             </div>
@@ -194,7 +418,14 @@ export function DealStep({
             )}
           </div>
           <div className="text-center">
-            <div className="text-lg font-extrabold flex items-center justify-center gap-2">
+            <div className="text-[11px] font-bold opacity-85">
+              {workerLang === 'ta'
+                ? 'ஒப்பந்ததாரர் · கூலி கொடுப்பவர்'
+                : workerLang === 'hi'
+                ? 'ठेकेदार · मजदूरी देने वाला'
+                : 'Employer · Paying Wages'}
+            </div>
+            <div className="text-lg font-extrabold flex items-center justify-center gap-2 mt-0.5">
               <UserCheck className="w-5 h-5" aria-hidden="true" />
               <span>{employerName}</span>
             </div>
@@ -304,36 +535,56 @@ export function DealStep({
             </div>
           ) : (
             <AnimatePresence initial={false}>
-              {transcript.map((entry) => (
-                <motion.div
-                  key={entry.id}
-                  layout
-                  initial={{ opacity: 0, x: -16, y: 6 }}
-                  animate={{ opacity: 1, x: 0, y: 0 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-                  className={`rounded-2xl p-3.5 border flex items-start justify-between gap-3 ${
-                    entry.speaker === 'worker'
-                      ? 'bg-amber-50/70 border-amber-200'
-                      : 'bg-stone-50 border-stone-200'
-                  }`}
-                >
-                  <div className="min-w-0">
-                    <div className="text-xs font-bold text-stone-600 mb-1">
-                      {entry.speakerName} · {LANGUAGES[entry.language].name} ·{' '}
-                      {entry.timestamp}
+              {transcript.map((entry) => {
+                const entryMismatch = checkSpeakerRoleMismatch(
+                  entry.text,
+                  entry.speaker
+                );
+                return (
+                  <motion.div
+                    key={entry.id}
+                    layout
+                    initial={{ opacity: 0, x: -16, y: 6 }}
+                    animate={{ opacity: 1, x: 0, y: 0 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                    className={`rounded-2xl p-3.5 border flex items-start justify-between gap-3 ${
+                      entryMismatch.mismatch
+                        ? 'bg-amber-50 border-amber-500'
+                        : entry.speaker === 'worker'
+                        ? 'bg-amber-50/70 border-amber-200'
+                        : 'bg-stone-50 border-stone-200'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-stone-600 mb-1">
+                        <span>
+                          {entry.speakerName} · {LANGUAGES[entry.language].name} ·{' '}
+                          {entry.timestamp}
+                        </span>
+                        {entryMismatch.mismatch && (
+                          <span className="inline-flex items-center gap-1 rounded-md bg-amber-200 px-2 py-0.5 text-[11px] font-extrabold text-amber-950">
+                            <AlertTriangle className="w-3 h-3" />
+                            Check the role (sounds like{' '}
+                            {entryMismatch.suggestedRole === 'employer'
+                              ? 'Employer'
+                              : 'Worker'}
+                            )
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-base font-semibold text-stone-900">
+                        {entry.text}
+                      </div>
                     </div>
-                    <div className="text-base font-semibold text-stone-900">
-                      {entry.text}
-                    </div>
-                  </div>
-                  <SpeakButton
-                    text={entry.text}
-                    lang={entry.language}
-                    ariaLabel={`Hear ${entry.speakerName} transcript line`}
-                  />
-                </motion.div>
-              ))}
+                    <SpeakButton
+                      text={entry.text}
+                      lang={entry.language}
+                      ariaLabel={`Hear ${entry.speakerName} transcript line`}
+                    />
+                  </motion.div>
+                );
+              })}
             </AnimatePresence>
           )}
 

@@ -14,6 +14,7 @@ import {
   LanguageCode,
   SealedEvidence,
 } from '../types';
+import { checkTextSafetyGuardrail } from '../utils/guardrails';
 import { SpeakButton } from './SpeakButton';
 import { TermsCardGrid } from './TermsCardGrid';
 
@@ -44,6 +45,7 @@ export function HelperView({
 }: HelperViewProps) {
   const [letterText, setLetterText] = useState('');
   const [copied, setCopied] = useState(false);
+  const [safetyError, setSafetyError] = useState<string | null>(null);
 
   const confirmedDays =
     financeSummary?.confirmedDaysWorked ??
@@ -59,6 +61,15 @@ export function HelperView({
     financeSummary?.remainingBalance ?? Math.max(0, earned - totalPaid);
 
   const draftLetter = () => {
+    const safety = checkTextSafetyGuardrail(caseNotes);
+    if (!safety.safe) {
+      setSafetyError(
+        safety.reason ||
+          'Blocked by safety guardrail: remove threatening or offensive language from case notes.'
+      );
+      return;
+    }
+    setSafetyError(null);
     const today = new Date().toLocaleDateString('en-IN', {
       day: '2-digit',
       month: 'short',
@@ -274,10 +285,21 @@ export function HelperView({
           id="helper-case-notes"
           rows={5}
           value={caseNotes}
-          onChange={(e) => onChangeCaseNotes(e.target.value)}
+          onChange={(e) => {
+            setSafetyError(null);
+            onChangeCaseNotes(e.target.value);
+          }}
           placeholder="Tap here and dictate your case notes with Wispr Flow or your device keyboard..."
           className="w-full rounded-2xl border border-stone-300 p-4 text-base text-stone-900 leading-relaxed focus:outline-2 focus:outline-amber-600"
         />
+        {safetyError && (
+          <div
+            role="alert"
+            className="rounded-xl border-2 border-red-500 bg-red-50 px-3.5 py-2.5 text-xs font-bold text-red-900"
+          >
+            {safetyError}
+          </div>
+        )}
         <button
           type="button"
           onClick={draftLetter}
